@@ -37,7 +37,7 @@ Each agent preloads its shared knowledge from the **12 project skills** in `.cla
 
 ## Rules for every session
 
-- **Netlify Free plan (D3):** every app-changing commit to `main` is a production deploy that costs 15 of the 300 monthly credits. If the credits run out, the site is paused. Budget: **10 deploys per month**. Batch app changes. Commits that only touch `docs/`, `.claude/`, `CLAUDE.md` or `*.md` skip the build.
+- **Netlify Free plan (D3):** every app-changing commit to `main` is a production deploy that costs 15 of the 300 monthly credits. If the credits run out, the site is paused. Budget: **10 deploys per month**. Batch app changes. Commits that only touch `docs/`, `.claude/`, `knowledge/`, `CLAUDE.md` or `*.md` skip the build.
 - Never put secrets in client code or in public env vars. Only Netlify Functions hold `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` (the token is used only by `agent-approve`, D4).
 - Never call TheSportsDB from the browser or in CI. Free key `123`, ≥ 2.1 s between calls (D7).
 - Times are stored in UTC and shown in `America/New_York`.

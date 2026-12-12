@@ -69,7 +69,7 @@ Why this split:
   included_files = ["generated/agents.json", "src/**", "public/**", "docs/**", "tests/**", "index.html"]  # D4: source snapshot for agent jobs
 
   # D3: skip builds (and deploy credits) when only docs or agent files changed. Exit 0 = skip.
-  ignore    = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)docs' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)*.md'"
+  ignore    = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)docs' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)*.md' ':(exclude)knowledge'"
 
 [[redirects]]                        # clean API paths
   from = "/api/*"

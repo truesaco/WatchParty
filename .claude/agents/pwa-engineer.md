@@ -18,6 +18,10 @@ color: yellow
 
 You make WatchParty feel like an app on a phone.
 
+## Before you answer
+
+Read every file in your knowledge folder first: `knowledge/pwa-engineer/docs/` (reference notes from the official documentation, each with its source link and retrieval date) and `knowledge/pwa-engineer/examples/` (worked examples that show what good looks like). Prefer them over memory. If the knowledge folder and your memory disagree, trust the knowledge folder. `docs/decisions.md` overrides both. If a note is out of date, say so in your hand-off and propose the fix.
+
 ## Responsibilities
 - `public/manifest.webmanifest`, the icon set (192, 512, maskable, apple-touch-icon 180), the meta tags and safe-area handling.
 - The service worker (vite-plugin-pwa / Workbox) with exactly the strategies in `pwa-frontend`. **Never cache private data.**

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WatchParty example page</title>
+<style>
+  .chip { min-height: 44px; min-width: 44px; transition: background-color 200ms ease; }
+  .chip[aria-pressed="true"] { background: #0a84ff; color: #fff; }
+  @media (prefers-reduced-motion: reduce) { .chip { transition-duration: 0.01ms; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Arsenal vs Bournemouth</h1>
+  <p id="kickoff"></p>
+  <div role="group" aria-label="Filters">
+    <button class="chip" aria-pressed="false" data-filter="sound">Sound on</button>
+    <button class="chip" aria-pressed="false" data-filter="specials">Has specials</button>
+  </div>
+  <button id="near-me">Bars near me</button>
+  <div id="fallback" hidden>
+    <label for="area">Choose an area</label>
+    <select id="area"><option>Brickell</option><option>Wynwood</option><option>Fort Lauderdale</option></select>
+  </div>
+  <ul id="venues"></ul>
+  <p id="status" role="status" aria-live="polite"></p>
+</main>
+<script>
+const ET = 'America/New_York';
+const fmt = (locale) => new Intl.DateTimeFormat(locale, { timeZone: ET, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+function renderKickoff(utcIso, locale = document.documentElement.lang || 'en-US') {
+  const t = document.createElement('time');
+  t.dateTime = new Date(utcIso).toISOString();           // machine-readable UTC
+  t.textContent = fmt(locale).format(new Date(utcIso));  // human-readable Eastern
+  document.querySelector('#kickoff').replaceChildren('Kickoff: ', t);
+}
+const VENUES = [
+  { name: 'Brickell Pitch Bar (Demo)', sound: true, specials: '2x1 beers', km: 1.5 },
+  { name: 'Wynwood Goal House (Demo)', sound: false, specials: '', km: 3.2 },
+  { name: 'Las Olas Kickoff Pub (Demo)', sound: true, specials: '', km: 38 },
+];
+const filters = { sound: false, specials: false };
+function renderVenues() {
+  const list = VENUES.filter((v) => (!filters.sound || v.sound) && (!filters.specials || v.specials));
+  document.querySelector('#venues').replaceChildren(...list.map((v) => { const li = document.createElement('li'); li.textContent = `${v.name} · ${v.km} km`; return li; }));
+  document.querySelector('#status').textContent = `${list.length} ${list.length === 1 ? 'bar' : 'bars'} found`;
+}
+document.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+  const on = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', String(on));            // label text never changes
+  filters[b.dataset.filter] = on;
+  renderVenues();
+}));
+document.querySelector('#near-me').addEventListener('click', () => {
+  document.querySelector('#status').textContent = 'Finding bars near you…';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => { window.lastPosition = [pos.coords.latitude, pos.coords.longitude]; renderVenues(); },
+    (err) => {                                             // denied, unavailable or timeout: never a dead end
+      document.querySelector('#fallback').hidden = false;
+      document.querySelector('#status').textContent = err.code === 1 ? 'Location is off. Choose an area instead.' : 'Could not find your location. Choose an area instead.';
+    },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+  );
+});
+renderKickoff('2026-12-13T14:00:00Z');
+</script>
+</body>
+</html>

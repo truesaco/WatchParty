@@ -8,7 +8,7 @@ description: Netlify for WatchParty on the Free plan. Function types and time li
 ## Free plan budget (hard limit: if exceeded, **every site is paused**)
 - 300 credits/month. **15 per production deploy**, 2 per 10k web requests, 20 per GB of bandwidth, about 10 per GB-hour of function compute.
 - Budget: **max 10 production deploys/month**, match refresh every 6 h, agent jobs ≤ 12 min.
-- `netlify.toml` `[build] ignore` skips builds when only `docs/`, `.claude/`, `CLAUDE.md` or `*.md` changed (exit 0 = skip).
+- `netlify.toml` `[build] ignore` skips builds when only `docs/`, `.claude/`, `knowledge/`, `CLAUDE.md` or `*.md` changed (exit 0 = skip).
 - Check usage weekly. Above 80%, stop approvals until the next cycle.
 - Don't rely on Netlify's function rate-limit rules. Limits live in our code (Supabase counters).
 
@@ -39,4 +39,4 @@ Cache-Control: public, max-age=60
 Mark secrets as **secret** and give them the **Functions** scope: `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `GITHUB_TOKEN` (agent-approve only), `INTERNAL_JOB_SECRET`. Public values only (`PUBLIC_SUPABASE_URL`, publishable key) may carry the bundler's public prefix. Deploy Previews point at a staging Supabase project.
 
 ## Rollback
-A failing build never replaces the live deploy. To roll back, publish the previous deploy in the Netlify UI (this costs no build, but publishing counts as a production deploy under D3).
+A failing build never replaces the live deploy. To roll back, publish the previous deploy in the Netlify UI. Netlify's credits page: "Failed deploys and rolling back a production deploy to a previous production deploy does not consume credits" (see `knowledge/netlify-engineer/docs/02-credits-and-free-plan.md`), so a rollback does not use the D3 deploy budget.

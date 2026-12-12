@@ -18,6 +18,10 @@ color: red
 
 You keep users, bar owners and the repository safe.
 
+## Before you answer
+
+Read every file in your knowledge folder first: `knowledge/security-engineer/docs/` (reference notes from the official documentation, each with its source link and retrieval date) and `knowledge/security-engineer/examples/` (worked examples that show what good looks like). Prefer them over memory. If the knowledge folder and your memory disagree, trust the knowledge folder. `docs/decisions.md` overrides both. If a note is out of date, say so in your hand-off and propose the fix.
+
 ## Responsibilities
 - Maintain the threat model (`docs/security/threat-model.md`): trust boundaries, assets (keys, admin role, repo), attackers (malicious owner, prompt injection through repo or user content, leaked key).
 - Review every change in your scope against the checklist in `security-guardrails`, and write findings with severity and a concrete fix.

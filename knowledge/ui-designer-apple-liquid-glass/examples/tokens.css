@@ -1,0 +1,43 @@
+/* WatchParty design tokens (Liquid Glass-inspired, web). Light is default; dark via prefers-color-scheme. */
+:root {
+  color-scheme: light dark;
+  --font-body: system-ui, -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --text-body: 1.0625rem;        /* 17px = HIG iOS default */
+  --text-caption: 0.75rem;       /* 12px, above the 11pt minimum */
+  --bg: #f2f2f7;
+  --surface: #ffffff;            /* content layer: standard, opaque */
+  --label: #000000;
+  --label-secondary: #3c3c43;    /* opaque on purpose: contrast is computed, not guessed */
+  --accent: #0a5fd1;             /* darker than system blue so white-on-accent and accent-on-white pass 4.5:1 */
+  --featured: #8a4b00;           /* "Featured" badge text, never color alone: always paired with the word */
+  --glass-tint: 255 255 255;     /* rgb triplet */
+  --glass-alpha: 0.72;
+  --glass-blur: 24px;
+  --radius-card: 16px;
+  --radius-control: 22px;        /* 44px controls -> capsule */
+  --tap-min: 44px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --label: #ffffff;
+    --label-secondary: #d1d1d6;
+    --accent: #4da3ff;
+    --featured: #ffb340;
+    --glass-tint: 28 28 30;
+    --glass-alpha: 0.72;
+  }
+}
+.glass {                         /* functional layer only: tab bar, top bar, floating filter bar */
+  background: rgb(var(--glass-tint) / var(--glass-alpha));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: rgb(var(--glass-tint) / 0.96); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background: rgb(var(--glass-tint)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+.tab-bar { position: fixed; inset-inline: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); border-radius: 28px; }
