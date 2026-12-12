@@ -1,0 +1,151 @@
+# 05 — Architecture: static Netlify site + Netlify Functions + Supabase
+
+Sources: Netlify docs on [Functions overview](https://docs.netlify.com/build/functions/overview/), [Functions configuration](https://docs.netlify.com/build/functions/configuration/) (60 s sync, 15 min background, 20 MB streamed), [Functions API](https://docs.netlify.com/build/functions/api/) (streaming, `context.waitUntil`), [Background Functions](https://docs.netlify.com/build/functions/background-functions/), [Scheduled Functions](https://docs.netlify.com/build/functions/scheduled-functions/) (30 s), [Caching overview](https://docs.netlify.com/build/caching/caching-overview/) (`durable`, `stale-while-revalidate`), Netlify Blobs, environment variables. Supabase docs on Auth, Postgres and RLS.
+
+## 1. Big picture
+
+```
+                 ┌──────────────────────── Phone (PWA) ────────────────────────┐
+                 │  Static app shell (Vite build) + service worker (Workbox)   │
+                 │  supabase-js with the PUBLISHABLE key  ──► Supabase (RLS)   │
+                 │  fetch('/api/...') ─────────────┐                            │
+                 └─────────────────────────────────┼────────────────────────────┘
+                                                   ▼
+┌──────────────────────────────── Netlify ──────────────────────────────────────┐
+│ CDN (static files, durable cache for /api/matches)                             │
+│ Functions (Node, server-only env vars):                                        │
+│   GET  /api/matches              public, CDN-cached, reads Supabase            │
+│   GET  /api/venues-for-match     public, short cache, calls the RPC            │
+│   refresh-matches (scheduled) ─► refresh-matches-background (15 min) ─► TheSportsDB │
+│   /api/agent/*                   admin only (doc 06) ─► Claude API, GitHub API │
+│ Blobs: tsdb raw cache, agent job state, rate-limit counters                    │
+└────────────────────────────────────────────────────────────────────────────────┘
+                 │ service-role key (server only)         ▲ git push to main
+                 ▼                                        │ (auto build + deploy)
+          Supabase Postgres + Auth                 GitHub repo truesaco/WatchParty
+```
+
+Why this split:
+
+- **Static and CDN-first.** Fans mostly read. The match list is the same for everyone, so it is cached at the edge and works offline.
+- **Direct supabase-js from the browser** for user-scoped reads and writes (owner dashboard, admin screens). RLS (doc 03) is the security boundary, and no custom API code is needed for basic CRUD.
+- **Netlify Functions only where a secret or a third party is involved**: TheSportsDB (rate limit), the service-role key, the Claude API and GitHub.
+
+## 2. Suggested repository layout
+
+```
+/
+├─ docs/                         ← this folder
+├─ .claude/agents/*.md           ← agent definitions (doc 06)
+├─ index.html, src/              ← front end (Vite + a light framework, e.g. Preact/React/Svelte)
+│   ├─ lib/time.ts               ← UTC → America/New_York helpers (doc 02)
+│   ├─ lib/supabase.ts           ← createClient(PUBLIC_URL, PUBLISHABLE_KEY)
+│   ├─ routes/ (matches, match/:id, owner/*, admin/*, admin/agents)
+│   └─ sw.ts                     ← Workbox service worker (doc 04)
+├─ public/ (manifest.webmanifest, icons/, screens/)
+├─ netlify/functions/
+│   ├─ matches.mts
+│   ├─ venues-for-match.mts
+│   ├─ refresh-matches.mts              (scheduled: export const config = { schedule: '0 */3 * * *' })
+│   ├─ refresh-matches-background.mts   (does the slow TheSportsDB calls)
+│   ├─ agent-list.mts, agent-chat.mts, agent-job-background.mts, agent-job-status.mts, agent-approve.mts
+│   └─ _shared/ (auth.ts, ratelimit.ts, github.ts, allowlist.ts, tsdb.ts)
+├─ supabase/migrations/0001_init.sql    ← SQL from doc 03
+├─ tests/ (unit, rls, e2e)              ← doc 07
+└─ netlify.toml
+```
+
+`netlify.toml` essentials:
+
+```toml
+[build]
+  command   = "npm run build"        # also generates agents.json from .claude/agents (doc 06)
+  publish   = "dist"
+
+[functions]
+  node_bundler   = "esbuild"
+  included_files = ["generated/agents.json"]
+
+[[redirects]]                        # clean API paths
+  from = "/api/*"
+  to   = "/.netlify/functions/:splat"
+  status = 200
+
+[[redirects]]                        # SPA fallback
+  from = "/*"
+  to   = "/index.html"
+  status = 200
+```
+
+(With the modern Functions API you can declare `export const config = { path: '/api/matches' }` in each function instead of the redirect.)
+
+## 3. Main data flows
+
+**Match feed (server → DB → CDN → phone)**
+1. Every 3 h the scheduled function `refresh-matches` (30 s limit) calls `refresh-matches-background` and returns.
+2. The background function makes about 31 paced TheSportsDB calls (doc 02 §2), saves raw JSON to Blobs and upserts normalized rows into `matches` with the service-role key.
+3. `GET /api/matches?from=now&days=10&league=…` reads Supabase and responds with `Netlify-CDN-Cache-Control: public, durable, max-age=300, stale-while-revalidate=3600`.
+4. The phone's service worker caches it stale-while-revalidate. The UI groups it by Eastern-time day.
+
+**Fan picks a match**
+1. The user taps "Near me". The browser's geolocation runs only after that tap.
+2. `supabase.rpc('venues_for_match', { p_match, p_lat, p_lng })` is called directly, or through `/api/venues-for-match` if you want CDN caching by rounded coordinates.
+3. The cards render. Directions use deep links (doc 03).
+
+**Owner lists a match**
+1. The owner signs in (Supabase Auth, email magic link) and creates a venue. The trigger forces `pending` and promotes the user's role to `owner`.
+2. The owner picks a match from `matches` and does `insert into venue_matches`. RLS checks `owns_venue(venue_id)`.
+
+**Admin**
+1. Approve: `update venues set status='approved'` (allowed only for admins by the trigger and policy).
+2. Feature: `rpc('admin_set_featured', { p_venue, p_featured: true, p_until })`.
+
+## 4. Environment variables
+
+Set in Netlify → Site configuration → Environment variables. Mark secrets as **secret** values and give them the **Functions** scope only, so they are not exposed to the build output.
+
+| Variable | Used by | Secret? | Notes |
+|---|---|---|---|
+| `PUBLIC_SUPABASE_URL` | browser + functions | no | The prefix depends on the bundler (`VITE_` for Vite). Only non-secret values may carry it. |
+| `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | browser | no | Anon / publishable key. RLS protects the data. |
+| `SUPABASE_SERVICE_ROLE_KEY` | functions | **yes** | Bypasses RLS. Use it only in `refresh-matches-background` and admin jobs. |
+| `TSDB_KEY` | functions | no | `123` for now. A premium key later. |
+| `ANTHROPIC_API_KEY` | agent functions | **yes** | doc 06 |
+| `GITHUB_TOKEN` | agent-approve | **yes** | Fine-grained PAT, this repo only (doc 06) |
+| `GITHUB_REPO` | agent functions | no | `truesaco/WatchParty` |
+| `AGENT_ADMIN_EMAILS` | agent functions | no | Optional extra allow-list on top of `role = 'admin'` |
+
+**Rule:** a variable whose name carries the bundler's public prefix (`VITE_`, `PUBLIC_`, `NEXT_PUBLIC_` …) is compiled into JavaScript that anyone can read. Secrets must never carry one. Add a CI check that fails if `dist/` contains `sk-ant-`, `github_pat_`, `ghp_` or the service-role JWT.
+
+## 5. Security headers (all pages)
+
+```toml
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' https://r2.thesportsdb.com https://*.supabase.co data:; connect-src 'self' https://*.supabase.co; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Content-Type-Options = "nosniff"
+    Permissions-Policy = "geolocation=(self), camera=(), microphone=()"
+```
+
+The browser never talks to `api.anthropic.com`, `api.github.com` or `thesportsdb.com`, so none of them appears in `connect-src`. That is a cheap guard against mistakes.
+
+## 6. Function time limits and how each workload fits
+
+| Workload | Function type | Limit | Fit |
+|---|---|---|---|
+| `/api/matches`, `/api/venues-for-match` | synchronous | 60 s | Under 1 s (DB read) |
+| Match refresh trigger | scheduled | 30 s | Only kicks off the background job |
+| Match refresh work | background (`-background` suffix) | 15 min | About 65–90 s of paced calls |
+| Agent chat reply | synchronous **streaming** | 60 s, 20 MB | One Claude turn streamed token by token |
+| Agent "propose a change" job | background | 15 min | Multi-turn tool loop. Progress saved to Blobs or Supabase and polled. |
+| Approve → commit | synchronous | 60 s | A few GitHub API calls |
+
+Background functions return `202` immediately and **cannot return a body**. The client gets results by polling a status endpoint, or by subscribing to a Supabase Realtime row.
+
+## 7. Environments
+
+- **Deploy Previews** for every PR (Netlify default) should point at a **separate Supabase project** (staging), so test data never touches production. Netlify supports different variable values per deploy context.
+- `main` = production. Agent-approved commits land on `main` (doc 06), so the CI checks in doc 07 must gate the build. A failing build does not replace the live site.
+- Local development: `netlify dev` (runs functions and redirects) plus `supabase start` (local Postgres and Auth in Docker).

@@ -1,0 +1,261 @@
+# 06 — Agent Console (inside the deployed app)
+
+Goal: an admin-only page, `/admin/agents`, that:
+
+1. lists every agent defined in `.claude/agents/*.md` with its **name, model and personality**;
+2. lets the admin **chat** with any agent. The Claude API is called **only** from a Netlify Function, with the key in an environment variable;
+3. lets an agent **propose code changes**. They are committed to GitHub **only after the admin clicks Approve**, and the push to `main` triggers a Netlify redeploy.
+
+Sources: Claude API docs (Messages API, models, tool use, streaming), GitHub REST docs ([repository contents](https://docs.github.com/rest/repos/contents), Git database API, [fine-grained PAT permissions](https://docs.github.com/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens)), Netlify Functions, background functions, Blobs and environment variables docs, Supabase Auth docs.
+
+## 1. Agent definitions → what the console shows
+
+Agents use the Claude Code subagent format: one Markdown file per agent, with YAML front matter.
+
+```markdown
+---
+name: pwa-engineer
+description: Calm, methodical PWA specialist. Explains trade-offs in plain words and always checks iPhone behaviour.
+model: sonnet            # opus | sonnet | haiku | inherit | a full model ID
+tools: Read, Grep, Glob, Edit   # used by Claude Code. The console uses its own tool set (section 4).
+---
+You are the PWA engineer for WatchParty. Read docs/04-pwa-installability.md before …
+```
+
+- **Name** = `name`. **Model** = `model`. **Personality** = `description`, a one-line persona. The body is the **system prompt**.
+- If you want a separate personality field, add `personality:` to the front matter. The console reads it if present. **(To verify:** check that Claude Code ignores unknown front-matter keys before relying on this.)
+
+Netlify Functions cannot read arbitrary repo files at runtime. So **at build time** a script (`scripts/build-agents.mjs`) parses `.claude/agents/*.md` (with `gray-matter`) into `generated/agents.json`. The file is shipped to functions via `[functions] included_files` (doc 05). The `/api/agent/list` function returns only `{ id, name, model, personality }`. **System prompts are not sent to the browser.**
+
+Model mapping (server side, an allow-list):
+
+| Front matter | Claude model ID |
+|---|---|
+| `opus`, `inherit`, missing | `claude-opus-5-5` (default) |
+| `sonnet` | `claude-sonnet-5-5` |
+| `haiku` | `claude-haiku-5-5` |
+| full ID | used only if it is in `ALLOWED_MODELS` |
+
+## 2. Request flow
+
+```
+Browser (/admin/agents)                     Netlify Functions                          External
+───────────────────────                     ─────────────────                          ────────
+GET  /api/agent/list  ───────────────────►  agent-list (auth gate) ── reads agents.json
+POST /api/agent/chat  {agentId, messages} ► agent-chat (auth, rate limit) ── stream ──► api.anthropic.com
+       ◄──── text/event-stream (tokens) ────┘
+POST /api/agent/jobs  {agentId, task} ────► agent-job-start → invokes agent-job-background (15 min)
+                                                 ├─ tool loop: read_file/list_files ────► GitHub (read-only token)
+                                                 └─ propose_change → saves Proposal (Supabase)
+GET  /api/agent/jobs/:id  (poll 2 s) ─────► agent-job-status (job events + proposal diff)
+POST /api/agent/proposals/:id/approve ────► agent-approve (auth, re-validate, commit) ──► GitHub (write token)
+                                                                                          │ push to main
+                                                                              Netlify build + deploy ◄┘
+```
+
+## 3. Chat (short turns): streaming function
+
+A synchronous Netlify Function can **stream** for up to **60 s** (20 MB). That is enough for one conversational turn. Sketch (TypeScript, official `@anthropic-ai/sdk`):
+
+```ts
+// netlify/functions/agent-chat.mts
+import Anthropic from '@anthropic-ai/sdk';
+import { requireAdmin } from './_shared/auth';
+import { takeQuota } from './_shared/ratelimit';
+import { getAgent } from './_shared/agents';
+
+const client = new Anthropic();                 // reads ANTHROPIC_API_KEY from the function environment
+
+export default async (req: Request) => {
+  const user = await requireAdmin(req);         // 401/403 if not a signed-in admin (section 6)
+  await takeQuota(user.id, 'chat');             // 429 if over the limit
+  const { agentId, messages } = await req.json();
+  const agent = getAgent(agentId);              // 404 if unknown. Never trust a model or prompt sent by the client.
+
+  const stream = client.beta.messages.stream({
+    model: agent.model,                         // e.g. 'claude-opus-5-5'
+    max_tokens: 8000,
+    system: agent.systemPrompt,
+    messages: sanitize(messages).slice(-30),    // cap history length
+    output_config: { effort: 'low' },           // fast chat turns. Raise it per agent if needed.
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',                       // retry on a fallback model if the request is refused
+  });
+
+  const body = new ReadableStream({
+    async start(ctrl) {
+      const enc = new TextEncoder();
+      for await (const ev of stream) {
+        if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta')
+          ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ text: ev.delta.text })}\n\n`));
+      }
+      const final = await stream.finalMessage();
+      ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ done: true, stop: final.stop_reason })}\n\n`));
+      ctrl.close();
+    },
+  });
+  return new Response(body, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' } });
+};
+export const config = { path: '/api/agent/chat' };
+```
+
+Claude API facts that matter here (Claude API docs, December 2026):
+
+- Default model `claude-opus-5-5`. Cheaper options are `claude-sonnet-5-5` and `claude-haiku-5-5`. Use the **exact IDs** with no date suffix.
+- On Opus 5.5, thinking is always adaptive and cannot be disabled. Control depth and cost with `output_config.effort` (`low`…`max`; Opus 5.5 defaults to `medium`). Use `low` for chat and `high` for code-change jobs.
+- **Streaming** avoids HTTP timeouts on long outputs. `stream.finalMessage()` gives the full message at the end.
+- Always check `stop_reason`: `end_turn`, `tool_use`, `max_tokens`, or **`refusal`** (show "The agent declined this request", and do not treat it as an error loop).
+- **Forced `tool_choice` (`any`/`tool`) returns a 400 on Opus 5.5 and Sonnet 5.5.** Use `tool_choice: auto` and tell the agent in the prompt to call `propose_change`. Put `strict: true` on the tool definitions.
+- Assistant-message **prefill is not supported** on current models. Use instructions or structured outputs instead.
+- The system prompt and the tool list are stable for each agent, so put a `cache_control` breakpoint after them. Prompt caching cuts the cost of repeated turns.
+
+The browser renders model output as **text or sanitized Markdown** (DOMPurify). Never inject raw HTML from the model, which would be an XSS risk on an admin page.
+
+## 4. Code-change jobs (long): background function + polling
+
+A job ("add a Spanish translation of the match list") may take many tool turns and several minutes. That does not fit in 60 s, so:
+
+1. `POST /api/agent/jobs` (synchronous, fast): authenticate, rate-limit and insert an `agent_jobs` row (`status = 'queued'`). Then invoke the background function, for example with `fetch(new URL('/.netlify/functions/agent-job-background', req.url), { method: 'POST', body: JSON.stringify({ jobId }), headers: { 'x-internal-secret': process.env.INTERNAL_JOB_SECRET } })`. Return `{ jobId }`.
+2. `agent-job-background` (**15 min limit**, client gets `202`) runs the **tool loop** with `effort: 'high'`. After each turn it appends events (`thinking…`, `read src/routes/matches.tsx`, `proposal ready`) to `agent_job_events` and updates `agent_jobs.status`.
+3. The page polls `GET /api/agent/jobs/:id` every 2 s, or subscribes to the row with Supabase Realtime.
+
+Tools the agent gets (all executed **inside the function**, never by the browser):
+
+| Tool | Does | Guard |
+|---|---|---|
+| `list_files(prefix)` | GitHub `GET /repos/{o}/{r}/git/trees/{sha}?recursive=1`, filtered | Read-only token. Secret-looking paths hidden. |
+| `read_file(path)` | GitHub `GET /repos/{o}/{r}/contents/{path}?ref={baseSha}` | Read-only token, 200 KB max |
+| `propose_change({ title, rationale, files:[{path, action: create\|update\|delete, content}] })` | **Saves a proposal.** Does not commit. | Allow-list, size and secret checks (section 7). Stores `baseSha` and each file's current blob `sha`. |
+
+Loop limits: at most 25 tool calls and 12 minutes per job (stop cleanly before 15). Use `max_tokens` of about 16k per turn and an optional task budget. If the job runs out of time, save the conversation to Blobs (`getStore('agent-jobs').setJSON(jobId, state)`) and mark it `paused`, with a **Continue** button that starts a fresh background invocation from the saved state.
+
+Make the background handler **idempotent** (check `status` before starting), because a failed background invocation may be retried by the platform **(to verify the current retry policy in the Netlify docs)**.
+
+*Alternative to consider later:* Claude **Managed Agents** (Anthropic hosts the loop and a sandbox, so there is no 15-minute ceiling on Netlify's side). It is in beta, bills session runtime on top of tokens, and keeps session history. The Netlify-native design above has fewer moving parts for v1.
+
+## 5. Approve → commit → redeploy
+
+The proposal is stored **server-side** (`agent_proposals` table: id, job_id, agent_id, title, rationale, base_sha, files jsonb, diff text, status `pending|approved|rejected|stale|committed`, created_by, approved_by, commit_sha). The UI shows a server-computed unified diff (with `diff` / jsdiff). Render it as escaped text.
+
+`POST /api/agent/proposals/:id/approve` sends **only the ID**. The function never accepts file contents from the browser at approval time, so nobody can swap the contents between review and commit. Then:
+
+1. `requireAdmin` (and require a fresh session or MFA, section 6).
+2. Load the proposal. Its status must be `pending`.
+3. **Re-validate** every file against the allow-list, size and secret rules. Rules may have changed since the proposal was made.
+4. Check for conflicts: for each file, compare its current blob SHA on `main` with the one stored at proposal time. If any differs, mark the proposal `stale` and ask the agent to redo it.
+5. Commit all files **atomically** with the Git Database API:
+   ```
+   GET   /repos/{o}/{r}/git/ref/heads/main                → parent commit sha
+   GET   /repos/{o}/{r}/git/commits/{parent}              → base tree sha
+   POST  /repos/{o}/{r}/git/trees   { base_tree, tree: [ {path, mode:'100644', type:'blob', content}, {path, mode:'100644', type:'blob', sha:null} /*delete*/ ] }
+   POST  /repos/{o}/{r}/git/commits { message, tree, parents:[parent], author:{name:'WatchParty Agent Console', email:'agents@…'} }
+   PATCH /repos/{o}/{r}/git/refs/heads/main { sha: newCommit, force: false }   ← fails if main moved: retry from step 4
+   ```
+   For a **single** file you can instead use `PUT /repos/{o}/{r}/contents/{path}` with `message`, base64 `content`, and the current `sha` (the `sha` is **required when updating** an existing file).
+6. Commit message: `agent(<agentId>): <title>` plus a trailer such as `Approved-by: <admin email>` and `Proposal: <id>`.
+7. Save `commit_sha` and `status = 'committed'` and write an audit log row. Netlify's Git integration builds and deploys automatically. Show the deploy link and the "new version available" prompt (doc 04).
+
+Safer option (recommended once the app has real users): commit to a branch `agent/<proposalId>`, then open a pull request. Netlify builds a **Deploy Preview**, and the admin merges after looking at it. The same code works with `heads/agent/<id>` instead of `heads/main`.
+
+## 6. Security design
+
+### Login gate
+- `/admin/*` routes are hidden in the UI for non-admins, but **the real gate is in every function**:
+  ```ts
+  // _shared/auth.ts
+  const jwt = req.headers.get('authorization')?.replace(/^Bearer /, '');
+  const { data: { user } } = await supabaseAdmin.auth.getUser(jwt);   // verified by Supabase Auth
+  const { data: p } = await supabaseAdmin.from('profiles').select('role').eq('id', user.id).single();
+  if (p?.role !== 'admin') throw new Response('Forbidden', { status: 403 });
+  ```
+- Require **MFA (TOTP)** for admins (Supabase Auth MFA). Check that the token's `aal` claim is `aal2` before chat, jobs and approvals.
+- Optional second factor of defense: an `AGENT_ADMIN_EMAILS` allow-list env var.
+- Tokens travel in the `Authorization` header, not cookies, so classic CSRF does not apply. Still, reject cross-origin requests by checking `Origin`.
+
+### GitHub token
+- Create a **fine-grained personal access token** with: *Repository access* → **Only select repositories → `truesaco/WatchParty`**; *Permissions* → **Contents: Read and write** (Metadata: read is added automatically). **Nothing else.**
+- Do **not** grant **Workflows**. GitHub requires the Workflows permission to create or update files under `.github/workflows`, so this also stops an agent from adding a CI workflow that could exfiltrate secrets.
+- Set an **expiration** (for example 90 days) and a calendar reminder to rotate it.
+- Use **two tokens**: `GITHUB_TOKEN_READ` (Contents: read) for the job's `read_file`/`list_files`, and `GITHUB_TOKEN_WRITE` (Contents: read and write) **only** in `agent-approve`. A bug or prompt injection in the job loop then cannot write.
+- If `main` has branch protection requiring PRs, the direct-commit flow fails. Use the branch + PR option in that case.
+
+### Path allow-list (enforced at proposal **and** at approval)
+
+```ts
+const ALLOW = ['src/**', 'public/**', 'docs/**', 'tests/**', 'index.html'];
+const DENY  = [
+  '.github/**', '.claude/**', '.env*', '**/*.pem', '**/*.key',
+  'netlify.toml', 'netlify/**',            // agents cannot edit functions, including their own guardrails
+  'package.json', 'package-lock.json', 'pnpm-lock.yaml',   // no new dependencies (supply chain)
+  'supabase/**',                           // schema and RLS changes go through a human
+  'public/_headers', 'public/_redirects', 'scripts/**',
+];
+function checkPath(p: string) {
+  if (!/^[\w\-./]+$/.test(p) || p.startsWith('/') || p.includes('..') || p.includes('//')) throw 'bad path';
+  const n = path.posix.normalize(p);
+  if (DENY.some(g => picomatch(g)(n)) || !ALLOW.some(g => picomatch(g)(n))) throw `path not allowed: ${n}`;
+}
+```
+
+Other content checks: at most 20 files per proposal and 200 KB per file; UTF-8 text only; reject content matching secret patterns (`sk-ant-`, `github_pat_`, `ghp_`, `eyJhbGciOi…` JWTs, `SUPABASE_SERVICE_ROLE`), and reject any `VITE_`/`PUBLIC_` variable whose name suggests a secret.
+
+The key idea is that **agents can never change the code that enforces these rules** (`netlify/**`), the agent definitions (`.claude/**`) or the build and deploy config.
+
+### No secrets in the browser
+- `ANTHROPIC_API_KEY`, `GITHUB_TOKEN_*`, `SUPABASE_SERVICE_ROLE_KEY` and `INTERNAL_JOB_SECRET` exist only as Netlify environment variables scoped to **Functions** and marked secret.
+- The browser receives agent names and personalities, streamed text, diffs and statuses. Never system prompts, tokens or raw API errors (log them server-side and return a generic message).
+- CI greps `dist/` for key patterns (doc 05 §4).
+
+### Rate limits and cost controls
+- Per admin: for example **30 chat turns/hour**, **10 jobs/day**, **20 approvals/day**. Store counters in Supabase with an atomic RPC (`insert … on conflict do update set count = count + 1 returning count`). Blob writes are not atomic counters.
+- Per request: `max_tokens` caps, a history cap of 30 messages, at most 25 tool calls per job, and a 12-minute job cap.
+- Set a monthly **spend limit** on the Anthropic Console workspace used by this key.
+- Optionally add Netlify's function-level rate limiting (`export const config = { rateLimit: { windowLimit: 60, windowSize: 60, aggregateBy: ['ip', 'domain'] } }`) as an outer layer **(to verify availability on your Netlify plan)**.
+
+### Prompt injection
+Agents read repository files, and later possibly user content such as venue names and specials. Treat everything an agent reads as **data**. The defenses are structural, not prompt-based: the read-only token in the loop, the allow-list re-checked at approval, a human reviewing every diff, no network tools besides GitHub reads, and no secrets in the agent's context.
+
+### Audit
+Write an `agent_audit` table row for every chat start, job, proposal, approval and rejection: who, when, agent, model, token usage (`usage.input_tokens`, `usage.output_tokens`) and commit SHA.
+
+## 7. Data tables for the console (add to the Supabase migration)
+
+```sql
+create table public.agent_jobs (
+  id uuid primary key default gen_random_uuid(),
+  agent_id text not null, task text not null,
+  status text not null default 'queued' check (status in ('queued','running','paused','done','failed')),
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz default now(), updated_at timestamptz default now()
+);
+create table public.agent_job_events (
+  id bigint generated always as identity primary key,
+  job_id uuid references public.agent_jobs(id) on delete cascade,
+  kind text not null, message text, created_at timestamptz default now()
+);
+create table public.agent_proposals (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid references public.agent_jobs(id), agent_id text not null,
+  title text not null, rationale text, base_sha text not null, files jsonb not null, diff text not null,
+  status text not null default 'pending' check (status in ('pending','approved','rejected','stale','committed')),
+  approved_by uuid references public.profiles(id), commit_sha text,
+  created_at timestamptz default now()
+);
+alter table public.agent_jobs enable row level security;
+alter table public.agent_job_events enable row level security;
+alter table public.agent_proposals enable row level security;
+create policy "admin read jobs"      on public.agent_jobs       for select to authenticated using ((select public.is_admin()));
+create policy "admin read events"    on public.agent_job_events for select to authenticated using ((select public.is_admin()));
+create policy "admin read proposals" on public.agent_proposals  for select to authenticated using ((select public.is_admin()));
+-- No insert or update policies: only functions using the service-role key write these tables.
+```
+
+## 8. Build checklist for the console
+
+- [ ] `scripts/build-agents.mjs` generates `generated/agents.json`, and the build fails if an agent's `model` is not in the allow-list.
+- [ ] `requireAdmin` + MFA check in every `/api/agent/*` function. Covered by a test: a non-admin gets 403.
+- [ ] The chat stream works on iPhone Safari (SSE through `fetch` + `ReadableStream`).
+- [ ] Jobs: paused and continue path, idempotent restart.
+- [ ] Approve: stale detection, atomic multi-file commit, audit row, deploy link.
+- [ ] Allow-list unit tests cover traversal (`../`, `%2e%2e`, absolute paths, `netlify/functions/agent-approve.mts`, `.github/workflows/x.yml`).
+- [ ] Secret scan of `dist/` in CI.
