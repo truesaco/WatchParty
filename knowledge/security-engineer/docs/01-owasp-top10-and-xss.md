@@ -11,7 +11,7 @@ Retrieved: 2026-12-12
 |---|---|---|
 | A01:2025 | Broken Access Control | RLS on every table; owner edits only own venue; admin RPCs check role; `/api/agent/*` admin gate |
 | A02:2025 | Security Misconfiguration | Netlify env var scopes; CSP and headers; Supabase grants left open to `anon` |
-| A03:2025 | Software Supply Chain Failures | agents cannot touch `package*.json`; lockfile; `npm audit` in CI |
+| A03:2025 | Software Supply Chain Failures | agents cannot touch `package*.json`; lockfile; `npm audit` in the development session (no GitHub Actions CI in v1, D17) |
 | A04:2025 | Cryptographic Failures | HTTPS only; tokens never in client bundle |
 | A05:2025 | Injection | XSS from venue specials / agent output; SQL only via PostgREST/RPC params; **prompt injection** |
 | A06:2025 | Insecure Design | Approve flow, deploy budget, spend caps designed in |

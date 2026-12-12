@@ -16,4 +16,6 @@ getCurrentPosition(success, error, options)
   - `enableHighAccuracy`: better fix but "slower response times or increased power consumption".
 - Requires a **secure context** and may be blocked by the `geolocation` Permissions-Policy. Permission state can be read via the Permissions API (`navigator.permissions.query({ name: "geolocation" })`).
 
-WatchParty UX: ask only after the user taps "Bars near me" (never on load); options `{ enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }` (bar-level precision is enough); on denial or timeout fall back to a neighborhood/ZIP picker (Brickell, Wynwood, Fort Lauderdale…) — never a dead end.
+**Not used in v1 (D18): fans pick a city instead, and `Permissions-Policy` sets `geolocation=()`. Keep this for the later "Bars near me" feature.**
+
+WatchParty UX (later): ask only after the user taps "Bars near me" (never on load); options `{ enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }` (bar-level precision is enough); on denial or timeout fall back to a neighborhood/ZIP picker (Brickell, Wynwood, Fort Lauderdale…) — never a dead end.

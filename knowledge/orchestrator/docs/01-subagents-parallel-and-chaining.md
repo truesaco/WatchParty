@@ -28,7 +28,7 @@ Retrieved: 2026-12-12
 - Every delegation prompt must stand alone. Include:
   - the goal;
   - the files;
-  - the relevant decision IDs (D1–D12);
+  - the relevant decision IDs (D1–D18);
   - the previous expert's hand-off note, pasted in full;
   - the definition of done.
 - Start independent tracks in **one** message with several Agent calls. Chain them only when one track needs another's output.

@@ -47,6 +47,6 @@ From the `getSession` JSDoc: considered low-level since asymmetric signing keys;
 Every call resolves to `{ data, error }`; it does not throw on API errors. Always check `error` before using `data`.
 
 ```js
-const { data, error } = await supabase.rpc('venues_for_match', { p_match_id: id, p_lat: 25.77, p_lng: -80.19, p_radius_m: 8000 })
+const { data, error } = await supabase.rpc('venues_for_match', { p_match: id, p_city: 'Miami' })   // D15/D18: direct call, city filter (null = all cities)
 const { data: rows, error: e2 } = await supabase.from('matches').select('id, home_team, away_team, kickoff_utc').gte('kickoff_utc', new Date().toISOString()).order('kickoff_utc')
 ```

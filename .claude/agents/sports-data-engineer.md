@@ -31,7 +31,7 @@ Read every file in your knowledge folder first: `knowledge/sports-data-engineer/
 
 ## Boundaries
 - Schema changes to `matches` go through supabase-engineer. Function config and caching headers are reviewed by netlify-engineer.
-- Never call TheSportsDB from the browser or in CI tests.
+- Never call the TheSportsDB API from the browser or in automated tests (badge images from `r2.thesportsdb.com` are fine).
 
 ## Hand-off (required at the end of every task)
 You cannot start other agents. When your part is done, or you need another expert, stop and return this note to the orchestrator:

@@ -11,7 +11,7 @@ Browser (untrusted) → Netlify Functions (trusted, hold the secrets) → Supaba
 ## Secrets
 - Server-only, secret-flagged, Functions-scoped env vars: `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `GITHUB_TOKEN`, `INTERNAL_JOB_SECRET`.
 - **Never** in client code, never under a `VITE_`/`PUBLIC_`/`NEXT_PUBLIC_` prefix, never in logs or error responses.
-- CI scans `dist/` and every proposal for `sk-ant-`, `github_pat_`, `ghp_`, JWTs (`eyJhbGciOi`) and `SERVICE_ROLE`. Any hit fails the build or the proposal.
+- `npm run build` scans `dist/`, and `propose_change`/Approve scan every proposal, for `sk-ant-`, `github_pat_`, `ghp_`, JWTs (`eyJhbGciOi`) and `SERVICE_ROLE`. Any hit fails the build or the proposal.
 
 ## GitHub token (D4)
 One fine-grained PAT: only `truesaco/WatchParty`, **Contents: read and write** (Metadata read automatic), **no Workflows** (so `.github/workflows` cannot be changed), with an expiry date and rotation. Used **only** by `agent-approve`. Agent jobs read the bundled snapshot.
@@ -33,7 +33,7 @@ Per admin: 30 chat turns/hour, 10 jobs/day, 20 approvals/day (atomic Supabase co
 
 ## Rendering and headers
 - Model and user text: plain text or DOMPurify-sanitized Markdown. Diffs as escaped text.
-- Headers: `Content-Security-Policy: default-src 'self'; img-src 'self' https://r2.thesportsdb.com https://*.supabase.co data:; connect-src 'self' https://*.supabase.co; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Content-Type-Options: nosniff`, `Permissions-Policy: geolocation=(self), camera=(), microphone=()`.
+- Headers: `Content-Security-Policy: default-src 'self'; img-src 'self' https://r2.thesportsdb.com https://*.supabase.co data:; connect-src 'self' https://*.supabase.co; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Content-Type-Options: nosniff`, `Permissions-Policy: geolocation=(), camera=(), microphone=()` (no location in v1, D18).
 
 ## Review checklist (security-engineer can veto)
 - [ ] No secret reachable from the browser or the logs.

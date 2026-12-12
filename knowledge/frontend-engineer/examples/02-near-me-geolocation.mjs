@@ -1,3 +1,4 @@
+// NOTE: "Bars near me" is NOT in v1 (D18: city filter, no geolocation). Kept as a reference for the later feature.
 // Example 2: "Bars near me" asks for location only on tap; denial shows an area picker and a polite status.
 // Run: node knowledge/frontend-engineer/examples/02-near-me-geolocation.mjs
 import assert from 'node:assert/strict';

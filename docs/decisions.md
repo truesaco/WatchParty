@@ -21,17 +21,19 @@ Monthly credit budget (all agents must respect it):
 | Item | Assumption | Credits |
 |---|---|---|
 | Production deploys | **max 10 per month** (Agent Console approvals + human pushes that change the app) | 150 |
-| Match refresh | every 6 h, about 2 min wall time each, 1 GB | about 40 |
+| Match refresh | every 6 h, about 65–90 s of paced calls each (budgeted as 2 min), 1 GB | about 40 |
 | Agent jobs and chat | about 20 jobs × 5 min | about 20 |
 | Web requests | about 150,000 | about 30 |
 | Bandwidth | about 1 GB (team badges load from TheSportsDB's CDN, not ours) | about 20 |
 | **Total** | | **about 260 of 300** |
 
+This table is the first estimate. The measured model in D13 (`knowledge/netlify-engineer/examples/03-credit-budget.mjs`) gives **about 248**, and that is the number to plan with.
+
 Rules that follow from it:
-1. `agent-approve` refuses to commit when 10 production deploys have already happened this calendar month (counter in Supabase), and the console shows "deploys left this month". Batch several approved proposals into one commit when possible.
-2. `netlify.toml` has a build `ignore` command, so commits that only touch `docs/`, `.claude/`, `knowledge/`, `CLAUDE.md` or `*.md` **do not build or deploy**. They cost no deploy credits.
+1. Every real production deploy is counted, and `agent-approve` stops at 80% of the budget. See **D16**, which replaces the earlier "10 approvals" rule. Batch app changes into as few commits as possible.
+2. `netlify.toml` has an `ignore` command **in the `[build]` section** (it does nothing anywhere else), so commits that only touch `docs/`, `.claude/`, `knowledge/`, `CLAUDE.md` or `*.md` **do not build or deploy**. They cost no deploy credits.
 3. Match refresh runs every **6 hours** (not 3), and agent jobs keep the 12-minute cap.
-4. Check credit usage in the Netlify dashboard weekly. If usage passes 80%, stop approvals until the next cycle.
+4. Check credit usage in the Netlify dashboard weekly. If usage passes 80% of the 300 credits, stop approvals until the next cycle (D16).
 
 ## D4 — One GitHub token, used only on Approve (2026-12-12)
 A single **fine-grained personal access token**, limited to `truesaco/WatchParty`, with **Contents: Read and write** (Metadata read is automatic) and nothing else (no Workflows permission). It is stored as the `GITHUB_TOKEN` environment variable (secret, Functions scope) and **used only server-side by `agent-approve` when the admin clicks Approve**: to check for conflicts and to commit.
@@ -70,22 +72,6 @@ The 34 fine-grained skills in the first roster were merged into **12 shared proj
 ## D12 — The orchestrator runs the team (2026-12-12)
 Start a team session with `claude --agent orchestrator`. The orchestrator then runs as the main thread and starts experts as subagents, **in parallel** when the tasks are independent. Experts cannot start other agents (`disallowedTools: Agent`). They **hand work to each other through the orchestrator** by ending with a hand-off note. See [CLAUDE.md](../CLAUDE.md).
 
----
-
-## Future improvements
-- MFA (TOTP) for admins, requiring `aal2` for chat, jobs and Approve (D5).
-- Branch + pull request + Deploy Preview flow instead of direct commits to `main` (D2).
-- Netlify plan upgrade if the deploy budget (D3) becomes the bottleneck.
-- Payments for Featured (Stripe), replacing the manual admin toggle.
-
-## Production costs
-| Item | When | Notes |
-|---|---|---|
-| TheSportsDB paid key | before public launch | Free key `123` is for development (D7) |
-| Anthropic API usage | from day one | Capped by the Console spend limit (D6) |
-| Netlify paid plan | if 300 credits/month is not enough | Pausing the site is the failure mode on Free (D3) |
-| Supabase paid plan | when the free tier's limits or project pausing become a problem | Check Supabase's current Free-plan limits |
-
 ## D13 — Public data is read without a function call per request (2026-12-12)
 Public data (matches and venues) is read **straight from Supabase** with the publishable key, protected by RLS, or from **CDN-cached responses**. It is **not** read through a Netlify Function on every request. The reason is the Free plan's 300-credit cap (D3). Function compute costs 10 credits per GB-hour. A measured model of v1 traffic (`knowledge/netlify-engineer/examples/03-credit-budget.mjs`) puts uncached function reads at about 312 credits a month, which would pause the site. Direct and cached reads come to about 248. Netlify Functions are kept for work that needs a secret or a third party: the TheSportsDB refresh, the Claude API, the GitHub commit on Approve, and admin actions.
 
@@ -96,3 +82,49 @@ Each agent's model is set in its `model:` field. The rule:
 - `haiku` for small, well-defined jobs.
 
 Each agent has a first name and a personality in its file body (D10). The full list is in `docs/agent-brains.md`.
+
+## D15 — Fans read venues with a direct database call, not a function (2026-12-12)
+There is **no `venues-for-match` Netlify Function**. The browser calls the `venues_for_match` database function directly with supabase-js and the publishable key: `supabase.rpc('venues_for_match', { p_match, p_city })`. RLS still applies, because the database function is `security invoker`. This follows from D13: the answer changes with each fan's filter, so a CDN cache would rarely help, and a function per request costs credits. The service worker does **not** cache this call (Supabase calls are network-only, doc 04). Full reasoning: [ADR 0001](adr/0001-venues-read-direct-rpc.md).
+
+## D16 — Count every production deploy; Approve stops at 80% (2026-12-12)
+The deploy budget (D3: 10 production deploys a month) counts **every real production deploy**, not only Agent Console approvals. Human pushes to `main` that change the app count too. Docs-only commits are skipped by the build `ignore` rule, so they never deploy and never count.
+
+- A Netlify event function, `netlify/functions/deploy-succeeded.mts`, runs after each successful deploy. For production deploys only, it inserts one row into `public.deploy_log` (primary key = the Netlify deploy ID, so a repeated event is not counted twice). It uses the service-role key. **(To verify: that event functions run on the Free plan, the payload fields, and how to check the request really comes from Netlify.)**
+- `agent-approve` counts this calendar month's rows in `deploy_log` (Eastern time) and **refuses to commit at 8 or more**, which is 80% of the 10-deploy budget. The last 2 deploys are kept for human fixes and rollbacks.
+- `agent-approve` also refuses when an admin has marked the month as over 80% of the 300 credits (the weekly dashboard check in D3 rule 4), stored as a flag in Supabase.
+- The console shows "deploys left this month" from the same count. Humans check it before pushing app changes.
+
+## D17 — No GitHub Actions CI in v1 (2026-12-12)
+v1 has **no `.github/workflows/`**. Tests run in two places:
+
+1. **The Netlify build.** `npm run build` runs: build-agents → lint/typecheck → Vitest (unit and function tests with mocks) → the architecture check → Vite → the secret scan of `dist/`. A failure stops the deploy, and the previous deploy stays live. This is the only gate for Agent Console commits.
+2. **The development session.** Whoever builds a change (a Claude Code team session or a person) runs the slower suites **before** pushing app changes to `main`: the pgTAP/RLS tests on a local database (`supabase start` + `supabase test db`, or plain Postgres with the scripts in `docs/scripts/`), Playwright mobile end-to-end with axe, and Lighthouse. `qa-engineer` records the results in the hand-off note. No pass, no push.
+
+Agents in the console cannot change `supabase/**`, so the RLS tests are not needed for their commits. A GitHub Actions CI is a [future improvement](#future-improvements).
+
+## D18 — No PostGIS in v1: venues are filtered by city (2026-12-12)
+v1 does not use PostGIS, location columns, distance sorting or the browser's geolocation.
+
+- `venues.city` is the filter. A fan picks a city (Miami, Fort Lauderdale, Doral …) from a list built from the approved venues. "All cities" is the default.
+- `venues_for_match(p_match, p_city)` returns the approved venues showing that match, **Featured first, then by name**.
+- Directions links use the address text (`destination=` / `daddr=` with the URL-encoded "address, city, FL"), so no coordinates are stored.
+- The app never asks for location. `Permissions-Policy` sets `geolocation=()`.
+- "Bars near me" with PostGIS and distance sorting is a [future improvement](#future-improvements).
+
+---
+
+## Future improvements
+- MFA (TOTP) for admins, requiring `aal2` for chat, jobs and Approve (D5).
+- Branch + pull request + Deploy Preview flow instead of direct commits to `main` (D2).
+- Netlify plan upgrade if the deploy budget (D3) becomes the bottleneck.
+- Payments for Featured (Stripe), replacing the manual admin toggle.
+- GitHub Actions CI running pgTAP, Playwright and Lighthouse on every pull request (D17). It needs a decision on the GitHub token, which has no Workflows permission (D4).
+- "Bars near me": PostGIS, geolocation after a tap, and distance sorting (D18).
+
+## Production costs
+| Item | When | Notes |
+|---|---|---|
+| TheSportsDB paid key | before public launch | Free key `123` is for development (D7) |
+| Anthropic API usage | from day one | Capped by the Console spend limit (D6) |
+| Netlify paid plan | if 300 credits/month is not enough | Pausing the site is the failure mode on Free (D3) |
+| Supabase paid plan | when the free tier's limits or project pausing become a problem | Check Supabase's current Free-plan limits |

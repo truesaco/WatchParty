@@ -1,4 +1,4 @@
-// Worked example: an automated "no other servers" architecture check (D1, D7, D12).
+// Worked example: an automated "no other servers" architecture check (D1, D7, D17).
 // It scans source folders for the patterns that break the architecture:
 //   - TheSportsDB called outside netlify/functions (browser/CI);
 //   - server secrets referenced outside netlify/functions;
@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 
 const RULES = [
   { id: 'D7-thesportsdb-outside-functions', re: /thesportsdb\.com/i, allowed: p => p.startsWith('netlify/functions/') },
-  { id: 'D12-secret-outside-functions', re: /SUPABASE_SERVICE_ROLE_KEY|ANTHROPIC_API_KEY|GITHUB_TOKEN|sb_secret_/, allowed: p => p.startsWith('netlify/functions/') },
+  { id: 'D1-secret-outside-functions', re: /SUPABASE_SERVICE_ROLE_KEY|ANTHROPIC_API_KEY|GITHUB_TOKEN|sb_secret_/, allowed: p => p.startsWith('netlify/functions/') },
   { id: 'D1-second-server', re: /\b(express|fastify|koa)\s*\(|app\.listen\(/, allowed: () => false },
 ];
 const FORBIDDEN_PATHS = [/^supabase\/functions\//, /(^|\/)Dockerfile$/];
@@ -51,7 +51,7 @@ assert.deepEqual(check(good), []);
 const found = check(bad).sort();
 assert.deepEqual(found, [
   'D1-second-server: supabase/functions/hello/index.ts',
-  'D12-secret-outside-functions: src/admin.js',
+  'D1-secret-outside-functions: src/admin.js',
   'D7-thesportsdb-outside-functions: .github/workflows/sync.yml',
   'D7-thesportsdb-outside-functions: src/live.js',
 ]);

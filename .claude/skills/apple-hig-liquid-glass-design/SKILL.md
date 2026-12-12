@@ -9,7 +9,7 @@ This is a web app inspired by Apple's design language. Do not copy Apple's trade
 
 ## UX (HIG) principles for WatchParty
 - **Clarity, deference, depth.** Content (matches, bars) comes first, and chrome stays out of the way.
-- **Navigation:** a bottom tab bar with at most 4 tabs (Matches · Near me · Saved (later) · Account). Owners get an "My venue" tab after sign-in. Use push navigation for detail screens, with a large title that collapses on scroll. Use sheets for short tasks (filter by competition, the list-a-match form).
+- **Navigation:** a bottom tab bar with at most 4 tabs (Matches · Bars · Saved (later) · Account; "Bars" opens with a city picker, no location in v1, D18). Owners get an "My venue" tab after sign-in. Use push navigation for detail screens, with a large title that collapses on scroll. Use sheets for short tasks (filter by competition, the list-a-match form).
 - **Core fan flow:** Matches (grouped by Eastern day, competition filter chips) → Match detail (teams, kickoff, "Bars showing this") → Venue card (Sound on/off label, special, Directions, Call). Reach directions in ≤ 3 taps from launch.
 - **Owner flow:** Sign in → Create venue (name, address, pin on map, sound default) → "Pending approval" state → "We're showing this" from the match list → sound and special sheet.
 - **Ergonomics:** primary actions in the bottom third (one thumb, in a crowded bar). Targets ≥ 44×44 pt. Destructive actions are confirmed.

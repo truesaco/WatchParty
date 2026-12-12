@@ -23,7 +23,7 @@ Retrieved: 2026-12-12
 ## What this means for WatchParty
 
 - Pin `timezoneId: 'America/New_York'` in every project. The kickoff time shown must match Eastern time regardless of the CI machine's zone. Assert a known UTC fixture → ET string.
-- The near-me flow has three paths, and each needs a test:
+- v1 has no location (D18): test the city filter instead (Miami shows Miami venues only, "All cities" shows all, Featured first) and assert that no geolocation prompt appears. When "Bars near me" comes later, the near-me flow has three paths, and each needs a test:
   - granted, with Miami coordinates;
   - denied, through `clearPermissions`, where the app must still offer the ZIP or neighborhood fallback;
   - moved, through `setGeolocation`.

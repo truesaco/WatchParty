@@ -17,5 +17,6 @@ Retrieved: 2026-12-12
   - an optional `### Consequences` with "Good, because …" and "Bad, because …".
 
 ## How WatchParty uses this
-- `docs/decisions.md` (D1–D12) is the binding decision log. A new architecturally significant choice gets an ADR in MADR-minimal form, and the project lead approves it before it is added to decisions.md.
+- `docs/decisions.md` (D1–D18) is the binding decision log. A new architecturally significant choice gets an ADR in MADR-minimal form, and the project lead approves it before it is added to decisions.md.
+- ADRs live in `docs/adr/NNNN-title.md`. The first one is `docs/adr/0001-venues-read-direct-rpc.md` (D15).
 - Write one decision per record. Never edit an accepted record. Supersede it with a new one that links back.

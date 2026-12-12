@@ -14,7 +14,7 @@ Retrieved: 2026-12-12
 - "Avoid displaying licensing details within your onboarding flow."
 - "Prefer letting people experience your app or game before prompting them for ratings or purchases."
 
-WatchParty: fans need **no account**: first screen is this weekend's matches. Ask for location only on "Bars near me". Ask for sign-in only when a fan saves a bar or an owner taps "List my bar". Install hint after the second visit, not on first load.
+WatchParty: fans need **no account**: first screen is this weekend's matches. v1 never asks for location: the fan picks a city (D18). (Later, ask for location only on "Bars near me".) Ask for sign-in only when a fan saves a bar or an owner taps "List my bar". Install hint after the second visit, not on first load.
 
 ## Buttons
 

@@ -1,6 +1,6 @@
 # WatchParty research docs
 
-WatchParty is a mobile-first Progressive Web App (PWA) for soccer fans in South Florida. A fan picks an upcoming match (Premier League, Champions League, La Liga, MLS, Liga 1 Peru or a national-team game) and sees which bars and restaurants nearby are showing it: sound on or off, specials, and a directions link. Bar owners create an account and list the matches they will show. Bars pay for a **Featured** spot. In v1 a super admin turns Featured on by hand, and no payments are built.
+WatchParty is a mobile-first Progressive Web App (PWA) for soccer fans in South Florida. A fan picks an upcoming match (Premier League, Champions League, La Liga, MLS, Liga 1 Peru or a national-team game) and sees which bars and restaurants in their city are showing it: sound on or off, specials, and a directions link. Bar owners create an account and list the matches they will show. Bars pay for a **Featured** spot. In v1 a super admin turns Featured on by hand, and no payments are built.
 
 These documents are the shared context for the team of expert agents that will build the app. Read them in order the first time. After that, each file stands on its own.
 
@@ -13,7 +13,8 @@ These documents are the shared context for the team of expert agents that will b
 | 5 | [05-architecture.md](05-architecture.md) | Static Netlify site + Netlify Functions + Supabase: layout, data flow, env vars |
 | 6 | [06-agent-console.md](06-agent-console.md) | The in-app Agent Console: listing agents, chatting through the Claude API, the approve-to-commit flow, security, long jobs |
 | 7 | [07-testing-and-accessibility.md](07-testing-and-accessibility.md) | Test strategy (unit, RLS, end-to-end, PWA) and accessibility (WCAG 2.2 AA) |
-| — | [decisions.md](decisions.md) | **Decision log (D1–D14): overrides older text in every other doc.** Netlify Free credit budget, one GitHub token, no MFA in v1, demo venues |
+| — | [decisions.md](decisions.md) | **Decision log (D1–D18): overrides older text in every other doc.** Netlify Free credit budget, one GitHub token, no MFA in v1, demo venues, deploy counting, no CI and no PostGIS in v1 |
+| — | [adr/](adr/) | Architecture decision records with the full reasoning behind a decision ([0001](adr/0001-venues-read-direct-rpc.md): venues read with a direct database call) |
 | — | [expert-roster.md](expert-roster.md) | The 14 expert agents that design, build, test, deploy and run the app, and the skills they share |
 | — | [agent-brains.md](agent-brains.md) | Each agent's model, first name, personality and knowledge folder (D14) |
 
@@ -22,10 +23,11 @@ Team files (built from [expert-roster.md](expert-roster.md)): 14 subagents in `.
 Supporting files:
 
 - [scripts/check-thesportsdb.sh](scripts/check-thesportsdb.sh) re-runs the free-tier checks from doc 02 at a polite pace, so the findings can be re-verified at any time.
+- [scripts/supabase-auth-stub.sql](scripts/supabase-auth-stub.sql) + [scripts/rls-smoke.sql](scripts/rls-smoke.sql) test the doc 03 and doc 06 §7 SQL on plain Postgres 16.
 
 ## Key decisions at a glance
 
-The binding list is [decisions.md](decisions.md). In short: Approve commits straight to `main`; Netlify **Free** plan with a 10-deploys-per-month budget; one fine-grained GitHub token used only on Approve; no MFA in v1; TheSportsDB free key (a paid key is a production cost); manual add-a-match for the admin; demo venues labeled Demo; public data read straight from Supabase or cached responses, not a function per request (D13); agent models by job (D14).
+The binding list is [decisions.md](decisions.md). In short: Approve commits straight to `main`; Netlify **Free** plan with a 10-deploys-per-month budget; one fine-grained GitHub token used only on Approve; no MFA in v1; TheSportsDB free key (a paid key is a production cost); manual add-a-match for the admin; demo venues labeled Demo; public data read straight from Supabase or cached responses, not a function per request (D13); agent models by job (D14); venues read with a direct database call (D15); every production deploy counted, with Approve stopping at 80% of the budget (D16); no GitHub Actions CI in v1, tests run in the build and the development session (D17); venues filtered by city, no PostGIS (D18).
 
 
 1. **The match feed is built server-side, on a schedule.** The free TheSportsDB key returns only **1** event from "next events by league" and only **3** from "events by day". It returns the **whole round** from `eventsround.php`. A scheduled function finds each league's current round, then fetches that round and the next one into Supabase. The browser never calls TheSportsDB directly.

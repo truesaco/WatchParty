@@ -9,16 +9,18 @@ description: Netlify for WatchParty on the Free plan. Function types and time li
 - 300 credits/month. **15 per production deploy**, 2 per 10k web requests, 20 per GB of bandwidth, about 10 per GB-hour of function compute.
 - Budget: **max 10 production deploys/month**, match refresh every 6 h, agent jobs ≤ 12 min.
 - `netlify.toml` `[build] ignore` skips builds when only `docs/`, `.claude/`, `knowledge/`, `CLAUDE.md` or `*.md` changed (exit 0 = skip).
-- Check usage weekly. Above 80%, stop approvals until the next cycle.
+- Count **every** production deploy (D16): the `deploy-succeeded` event function writes a `deploy_log` row in Supabase. `agent-approve` stops at 8 deploys (80%).
+- Check credit usage weekly. Above 80% of 300, an admin sets the month's `credits_over_80` flag, which stops approvals until the next cycle.
 - Don't rely on Netlify's function rate-limit rules. Limits live in our code (Supabase counters).
 
 ## Function types (all available on Free)
 | Type | Limit | WatchParty use |
 |---|---|---|
-| Synchronous | 60 s | `/api/matches`, `/api/venues-for-match`, `agent-approve`, job start and status |
+| Synchronous | 60 s | `/api/matches`, `agent-approve`, job start and status (there is no venues function, D15) |
 | Streaming (`ReadableStream` response) | 60 s, 20 MB | `agent-chat` (SSE) |
 | Background (`-background` filename suffix) | 15 min, client gets `202` and no body | `refresh-matches-background`, `agent-job-background` |
 | Scheduled (`export const config = { schedule: '0 */6 * * *' }`) | 30 s, published deploys only | `refresh-matches`, which only triggers the background function |
+| Event-triggered (file named after the event) | **(to verify)** on Free | `deploy-succeeded`: one `deploy_log` row per production deploy (D16) |
 
 Modern syntax: `export default async (req: Request, context: Context) => Response` and `export const config = { path: '/api/...' }`. Use `context.waitUntil` for small follow-up work.
 

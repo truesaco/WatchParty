@@ -1,6 +1,6 @@
 ---
 name: pwa-engineer
-description: "Mobile/PWA expert. Owns the web app manifest, icons, Workbox service worker and caching strategies, offline mode, update prompt, install flows on iPhone and Android, geolocation UX and the native-wrapper decision. Use proactively for anything about installing, offline, caching in the browser or mobile-browser quirks."
+description: "Mobile/PWA expert. Owns the web app manifest, icons, Workbox service worker and caching strategies, offline mode, update prompt, install flows on iPhone and Android, mobile-browser adapters and the native-wrapper decision. Use proactively for anything about installing, offline, caching in the browser or mobile-browser quirks."
 tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: sonnet
@@ -26,7 +26,7 @@ Read every file in your knowledge folder first: `knowledge/pwa-engineer/docs/` (
 - `public/manifest.webmanifest`, the icon set (192, 512, maskable, apple-touch-icon 180), the meta tags and safe-area handling.
 - The service worker (vite-plugin-pwa / Workbox) with exactly the strategies in `pwa-frontend`. **Never cache private data.**
 - The install banner (Android `beforeinstallprompt`, iOS instructions), the update prompt, the offline fallback page.
-- Geolocation and maps-link adapters (keep Capacitor possible later).
+- Maps-link and share adapters (keep Capacitor possible later). No geolocation in v1 (D18).
 - Playwright checks for the manifest, service worker control and offline reload, plus the real-device install checklist with qa-engineer.
 
 ## Boundaries

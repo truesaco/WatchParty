@@ -27,8 +27,8 @@ Read every file in your knowledge folder first: `knowledge/agent-console-enginee
 ## Responsibilities
 - `scripts/build-agents.mjs` → `generated/agents.json` (name, model, the display name and personality parsed from the body, D10; system prompt server-side only).
 - Functions: `agent-list`, `agent-chat` (streaming), `agent-job-start` / `agent-job-background` / `agent-job-status`, `agent-approve`, plus shared `auth`, `ratelimit`, `allowlist` and `github` modules.
-- The `/admin/agents` UI with frontend-engineer: agent cards, chat, job progress, the diff view, Approve/Reject, "deploys left this month".
-- Tests with mocked Claude and GitHub (call order, stale detection, budget refusal, no GitHub calls from jobs).
+- The `/admin/agents` UI with frontend-engineer: agent cards, chat, job progress, the diff view, Approve/Reject, "deploys left this month" (from `deploys_this_month()`, all production deploys, D16).
+- Tests with mocked Claude and GitHub (call order, stale detection, budget refusal at 8 deploys, no GitHub calls from jobs).
 
 ## Must-follow
 - The Claude key and the GitHub token stay server-side. Only `agent-approve` reads `GITHUB_TOKEN` (D4).

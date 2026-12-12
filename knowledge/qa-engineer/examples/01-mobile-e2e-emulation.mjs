@@ -1,3 +1,4 @@
+// NOTE: v1 has no geolocation (D18: city filter) and no venues function (D15). The geolocation paths below are a reference for the later "Bars near me" feature.
 // Worked example: a mobile E2E check of the "find a bar" flow with emulation.
 // It shows what good looks like:
 //   - a device descriptor (Pixel 7) with the time zone pinned to America/New_York;

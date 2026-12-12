@@ -2,16 +2,18 @@
 
 ## 1. Test pyramid
 
+Where tests run (D17, no GitHub Actions CI in v1): **build** = inside `npm run build` on Netlify, so a failure blocks the deploy; **session** = in the development session before pushing app changes to `main`. QA records session results in the hand-off note.
+
 | Layer | Tool | What | Runs |
 |---|---|---|---|
-| Unit | **Vitest** | Time helpers, TheSportsDB normalizer, round-selection logic, path allow-list, secret scanner, model mapping | every push |
-| Database / RLS | **Supabase CLI** (`supabase start`, `supabase test db` with **pgTAP**), or supabase-js tests signed in as seeded users | The role matrix in doc 03 | every push (Docker in CI) |
-| Functions | Vitest + `fetch` mocks (or `msw`) | `/api/matches` cache headers, `requireAdmin` 401/403, rate limit 429, approve-flow stale detection, the GitHub call sequence | every push |
-| End-to-end | **Playwright** with mobile emulation (`devices['iPhone 15']`, `devices['Pixel 7']`) against `netlify dev` or a Deploy Preview | Core journeys, offline mode, install metadata | every PR |
-| Accessibility | **@axe-core/playwright** inside the e2e tests, plus manual screen-reader passes | WCAG 2.2 AA | every PR plus before release |
-| Performance | Lighthouse CI (mobile) | Performance and accessibility ≥ 90 | every PR (Deploy Preview URL) |
+| Unit | **Vitest** | Time helpers, TheSportsDB normalizer, round-selection logic, path allow-list, secret scanner, model mapping | build |
+| Database / RLS | **Supabase CLI** (`supabase start`, `supabase test db` with **pgTAP**), or supabase-js tests signed in as seeded users | The role matrix in doc 03, and the doc 06 §7 tables | session (Docker, or plain Postgres with `docs/scripts/`) |
+| Functions | Vitest + `fetch` mocks (or `msw`) | `/api/matches` cache headers, `requireAdmin` 401/403, rate limit 429, approve-flow stale detection, the GitHub call sequence, `deploy-succeeded` logging | build |
+| End-to-end | **Playwright** with mobile emulation (`devices['iPhone 15']`, `devices['Pixel 7']`) against `netlify dev` | Core journeys, offline mode, install metadata | session |
+| Accessibility | **@axe-core/playwright** inside the e2e tests, plus manual screen-reader passes | WCAG 2.2 AA | session, plus before release |
+| Performance | Lighthouse CI (mobile) | Performance and accessibility ≥ 90 | session, before release |
 
-**Never call real third parties in CI.** Record TheSportsDB fixtures once (the `scripts/check-thesportsdb.sh` output, or saved JSON in `tests/fixtures/tsdb/`) and replay them. Mock the Claude API and GitHub, and assert on the requests your code would send. One optional manual "smoke" workflow may call the real APIs with real keys.
+**Never call real third parties in automated tests.** Record TheSportsDB fixtures once (the `scripts/check-thesportsdb.sh` output, or saved JSON in `tests/fixtures/tsdb/`) and replay them. Mock the Claude API and GitHub, and assert on the requests your code would send. An occasional manual smoke run (for example `docs/scripts/check-thesportsdb.sh`) may call the real APIs.
 
 ## 2. Specific tests to write
 
@@ -39,17 +41,18 @@ select is((select count(*) from venues where owner_id <> '<owner-a-uuid>' and st
 - The secret scanner flags `sk-ant-…`, `github_pat_…`, a JWT and `VITE_SUPABASE_SERVICE_ROLE_KEY`.
 - Approve with a changed blob SHA → `stale`, and no GitHub write calls are made.
 - Approve sends only `proposalId`, and a body containing `files` is ignored.
-- A non-admin JWT gets 403 on every `/api/agent/*` route. Approve returns a clear error when the monthly deploy budget (D3) is used up, and makes no GitHub call.
+- A non-admin JWT gets 403 on every `/api/agent/*` route. Approve returns a clear error, and makes no GitHub call, when `deploys_this_month()` is 8 or more or the month's `credits_over_80` flag is set (D16). With 7 it commits.
+- `deploy-succeeded` writes one `deploy_log` row for a production deploy, none for a Deploy Preview, and none for a repeated deploy ID.
 - Agent jobs make **no** GitHub requests (D4). Assert that the job loop never reads `GITHUB_TOKEN`.
 
 **E2E journeys (Playwright, mobile):**
-1. Fan: open `/` → sees matches grouped by Eastern day → filters to La Liga → opens a match → grants geolocation (`context.grantPermissions(['geolocation'])`, `geolocation: {latitude: 25.77, longitude: -80.19}`) → Featured venue is first → the Directions link has the right `destination=` parameter.
+1. Fan: open `/` → sees matches grouped by Eastern day → filters to La Liga → opens a match → picks the city "Miami" (D18) → Featured venue is first, the rest by name, and no Doral venue shows → the Directions link's `destination=` is the encoded address. No geolocation prompt appears.
 2. Owner: sign up (Supabase local inbucket for the magic link) → create a venue (status pending, hidden from fans) → admin approves → owner lists a match with sound off and a special → the fan sees "Sound off" and the special.
 3. Offline: load `/`, then `context.setOffline(true)`, reload → the cached match list still renders, with an offline badge.
 4. PWA metadata: fetch `/manifest.webmanifest` and assert `display`, `start_url`, and 192/512 icons. Assert `navigator.serviceWorker.controller` is set after reload.
 5. Agent Console (with a mocked Claude API and GitHub): chat streams text, a job produces a proposal, the diff is shown, and Approve calls the mocked commit endpoints in order.
 
-Pass `--trace off` in CI unless you are debugging a failure (traces are expensive).
+Pass `--trace off` unless you are debugging a failure (traces are expensive).
 
 ## 3. Accessibility (target: WCAG 2.2 AA)
 
@@ -60,13 +63,13 @@ The audience includes older fans, bright sunlight outdoors, one-handed use in a 
 - Kickoff is a `<time datetime="…Z">` with full text: "Sun, Dec 13, 9:00 AM EST".
 - **Sound on/off and Featured are never conveyed by colour or icon alone.** Use a text label ("Sound on", "Featured") plus an icon with `aria-hidden="true"`.
 - Team badges: `alt=""` when the team name is printed next to it (decorative). Otherwise `alt="Arsenal crest"`.
-- Distances read naturally: "1.2 miles away" (US users), not "1.9km".
+- No distances in v1 (D18). Show the city and the address as text.
 - Links say where they go: "Directions to The Pub, opens Maps", not "Click here".
 
 **Interaction**
 - Touch targets at least **44×44 CSS px** for primary buttons. WCAG 2.2's 2.5.8 minimum is 24×24, but 44 suits use in a bar.
 - Visible focus rings (`:focus-visible`), logical tab order, and focus moves to the new screen's heading on route change. Announce route changes with an `aria-live="polite"` region.
-- The geolocation request comes **only** from a button press, with a manual city/ZIP fallback if location is denied.
+- The city picker is a real labelled control (`<select>` or a list of buttons with `aria-pressed`). v1 never asks for location (D18).
 - Forms (owner dashboard): every input has a `<label>`; errors are linked with `aria-describedby` and announced; autofill attributes are set (`autocomplete="email"`, `tel`, `street-address`).
 - Toggles (sound on/off) are real `<button aria-pressed>` or `<input type="checkbox">` with labels, not clickable `div`s.
 - The agent chat log is `role="log"` with `aria-live="polite"`. Streaming text is announced in sentence-sized chunks, not token by token.
@@ -84,11 +87,20 @@ The audience includes older fans, bright sunlight outdoors, one-handed use in a 
 - Keyboard-only on desktop for the admin and Agent Console.
 - Zoom to 200%, and iOS Dynamic Type at its largest setting.
 
-## 4. CI outline (GitHub Actions or Netlify build)
+## 4. Test order (no GitHub Actions CI in v1, D17)
+
+Inside `npm run build` on Netlify (every app-changing push to `main`, including Agent Console approvals):
 
 ```
-install → lint/typecheck → vitest → supabase start && supabase test db → build
-       → secret scan of dist/ → playwright (mobile projects, axe) against netlify dev → lighthouse (Deploy Preview)
+build-agents → lint/typecheck → vitest (unit + function tests with mocks) → architecture check → vite build → secret scan of dist/
 ```
 
-Agent-approved commits to `main` go through the same Netlify build. If tests run inside the Netlify build command (`npm run build` runs `vitest run` first), a failing change **does not deploy**, and the previous deploy stays live.
+A failure stops the deploy, and the previous deploy stays live. Docs-only commits skip the build entirely (D3).
+
+In the development session, **before** pushing app changes to `main`:
+
+```
+supabase start && supabase test db   (or plain Postgres + docs/scripts/)  → playwright (mobile projects, axe) against netlify dev → lighthouse (mobile)
+```
+
+Agent Console commits get only the build gate. That is acceptable because agents cannot change `supabase/**`, `netlify/**`, `scripts/**` or dependencies (doc 06 §6). A GitHub Actions CI running all of this on every pull request is a future improvement.

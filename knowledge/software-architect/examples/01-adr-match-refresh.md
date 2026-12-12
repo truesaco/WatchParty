@@ -2,7 +2,7 @@
 
 ## Context and Problem Statement
 
-Matches for 6 leagues must be refreshed daily from TheSportsDB (free key, ≥ 2.1 s between calls, D7). A full round fetch takes about 16 calls, roughly 35 s. Netlify scheduled functions stop at 30 s. Where should the paced fetch run, without adding a server (D1)?
+Matches for the competitions in scope must be refreshed every 6 hours from TheSportsDB (D3; free key, ≥ 2.1 s between calls, D7). A full refresh takes about 31 calls, roughly 65 s (doc 02 §2). Netlify scheduled functions stop at 30 s. Where should the paced fetch run, without adding a server (D1)?
 
 ## Considered Options
 
@@ -23,4 +23,4 @@ Chosen option: "Scheduled function triggers a background function", because it i
 * Good, because each step is within its documented limit, and the refresh runs only on published deploys.
 * Good, because the service-role key stays in functions only.
 * Bad, because there are two functions to monitor. The background function must be idempotent (upsert on `idEvent`) and must log failures, because background functions return no result to the caller.
-* Rejected: GitHub Actions cron (violates D7, "no CI calls") and browser fetch (leaks pacing to every client and breaks the rate limit).
+* Rejected: GitHub Actions cron (violates D7, "no calls from automated runs", and v1 has no GitHub Actions at all, D17) and browser fetch (leaks pacing to every client and breaks the rate limit).

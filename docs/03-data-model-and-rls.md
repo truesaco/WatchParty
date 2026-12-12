@@ -2,7 +2,7 @@
 
 Sources: Supabase docs on Auth, [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security), [RLS performance](https://supabase.com/docs/guides/database/postgres/row-level-security-performance) and [Column Level Security](https://supabase.com/docs/guides/database/postgres/column-level-security).
 
-**Status (verified):** all SQL on this page was applied to Postgres 16 + PostGIS 3.4, with a stub of Supabase's `auth` schema ([scripts/supabase-auth-stub.sql](scripts/supabase-auth-stub.sql)). Then [scripts/rls-smoke.sql](scripts/rls-smoke.sql) checked the matrix at the bottom of this page: an owner cannot self-feature, approve or change their role; another owner sees 0 rows; anon cannot write matches or call admin RPCs; anon gets the approved, featured venue from `venues_for_match`. Re-run it against a real Supabase project (`supabase start`) before launch.
+**Status (verified):** all SQL on this page was applied to plain Postgres 16 (no PostGIS, decision D18), with a stub of Supabase's `auth` schema ([scripts/supabase-auth-stub.sql](scripts/supabase-auth-stub.sql)). Then [scripts/rls-smoke.sql](scripts/rls-smoke.sql) checked the matrix at the bottom of this page: an owner cannot self-feature, approve or change their role; another owner sees 0 rows; anon cannot write matches or call admin RPCs; anon gets the approved, featured venue from `venues_for_match` for its city and nothing for another city. The same script checks the Agent Console tables in doc 06 §7 (deploy log, counters, credit flag). Re-run it against a real Supabase project (`supabase start`) before launch.
 
 ## Principles taken from the Supabase docs
 
@@ -21,7 +21,7 @@ auth.users (Supabase)
    │ 1:1
 profiles(id, role, display_name)          role ∈ fan | owner | admin
    │ 1:n (owner_id)
-venues(id, owner_id, name, address, location, sound_default, is_featured, featured_until, status …)
+venues(id, owner_id, name, address, city, sound_default, is_featured, featured_until, status …)
    │ 1:n
 venue_matches(venue_id, match_id, sound_on, special, notes)   ← "this bar shows this match"
    │ n:1
@@ -33,8 +33,7 @@ Optional later: `favorites(user_id, team_id)` and `featured_payments(venue_id, a
 ## Schema (migration `0001_init.sql`)
 
 ```sql
--- Extensions
-create extension if not exists postgis with schema extensions;  -- for "venues near me" (geography + ST_DWithin)
+-- No extensions needed. v1 filters venues by city, without PostGIS (decision D18).
 
 -- ---------- profiles & roles ----------
 create type public.app_role as enum ('fan', 'owner', 'admin');
@@ -91,8 +90,7 @@ create table public.venues (
   owner_id        uuid not null references public.profiles(id) on delete cascade,
   name            text not null check (char_length(name) between 2 and 120),
   address         text not null,
-  city            text not null,                    -- Miami, Fort Lauderdale, Doral …
-  location        extensions.geography(point, 4326) not null,  -- set from lat/lng
+  city            text not null check (char_length(city) between 2 and 60),  -- the fan's filter (D18): Miami, Fort Lauderdale, Doral …
   phone           text,
   website         text,
   photo_url       text,
@@ -106,7 +104,7 @@ create table public.venues (
   updated_at      timestamptz not null default now()
 );
 create index venues_owner_idx on public.venues (owner_id);
-create index venues_location_idx on public.venues using gist (location);
+create index venues_city_idx on public.venues (city) where status = 'approved';
 
 -- ---------- which venue shows which match ----------
 create table public.venue_matches (
@@ -242,49 +240,54 @@ revoke execute on function public.admin_set_featured, public.admin_set_role from
 Bootstrap the first admin once, by hand, in the Supabase SQL editor:
 `update public.profiles set role = 'admin' where id = '<your auth user id>';`
 
-### "Venues near me showing this match"
+### "Venues showing this match", filtered by city (D15, D18)
 
 ```sql
-create function public.venues_for_match(p_match text, p_lat double precision, p_lng double precision,
-                                        p_radius_m int default 40000)
-returns table (venue_id uuid, name text, address text, city text, phone text,
-               lat double precision, lng double precision, distance_m double precision,
-               featured boolean, sound_on boolean, special text, notes text)
+create function public.venues_for_match(p_match text, p_city text default null)
+returns table (venue_id uuid, name text, address text, city text, phone text, website text,
+               is_demo boolean, featured boolean, sound_on boolean, special text, notes text)
 language sql stable security invoker set search_path = '' as $$
-  select v.id, v.name, v.address, v.city, v.phone,
-         extensions.st_y(v.location::extensions.geometry), extensions.st_x(v.location::extensions.geometry),
-         extensions.st_distance(v.location, extensions.st_makepoint(p_lng, p_lat)::extensions.geography),
+  select v.id, v.name, v.address, v.city, v.phone, v.website, v.is_demo,
          (v.is_featured and (v.featured_until is null or v.featured_until > now())),
          vm.sound_on, vm.special, vm.notes
     from public.venue_matches vm
     join public.venues v on v.id = vm.venue_id
    where vm.match_id = p_match
      and v.status = 'approved'
-     and extensions.st_dwithin(v.location, extensions.st_makepoint(p_lng, p_lat)::extensions.geography, p_radius_m)
-   order by 9 desc, 8 asc;    -- featured first, then nearest
+     and (p_city is null or v.city = p_city)
+   order by 8 desc, 2 asc;    -- featured first, then by name
+$$;
+
+-- The city picker: cities that have at least one approved venue.
+create function public.venue_cities()
+returns table (city text)
+language sql stable security invoker set search_path = '' as $$
+  select distinct v.city from public.venues v where v.status = 'approved' order by 1;
 $$;
 ```
 
-`security invoker` means RLS still applies to the caller. Supabase installs PostGIS in the `extensions` schema. Check the schema name in your project **(to verify)**. If the user denies location, call a variant without the distance filter, ordered by featured and then name.
+The browser calls these directly with the publishable key: `supabase.rpc('venues_for_match', { p_match: id, p_city: city ?? null })` (D15, no Netlify Function). `security invoker` means RLS still applies to the caller. Pass `p_city: null` for "All cities".
 
-Turning an address into lat/lng (geocoding) is an open decision. For v1, owners can drop a pin on a map or paste coordinates. A geocoding API key can be added later behind a Netlify Function.
+Owners type the city when they create a venue. The form offers the cities already in use, so "Miami" and "miami" do not both appear. No geocoding and no coordinates are needed in v1. "Bars near me" with PostGIS is a future improvement (D18).
 
 ## Demo venues (decision D9)
 
 Seed data for demos uses **made-up names labeled Demo**, never real businesses. Example (`supabase/seed.sql`, run as the service role):
 
 ```sql
-insert into public.venues (owner_id, name, address, city, location, sound_default, status, is_demo)
-values ('<admin uuid>', 'La Cancha Social (Demo)', 'Demo address – Brickell area', 'Miami',
-        'SRID=4326;POINT(-80.1918 25.7617)', true, 'approved', true);
+insert into public.venues (owner_id, name, address, city, sound_default, status, is_demo)
+values ('<admin uuid>', 'La Cancha Social (Demo)', 'Brickell Ave & SE 8th St', 'Miami',
+        true, 'approved', true);
 ```
 
 The UI shows a **Demo** badge when `is_demo` is true. Before public launch, run `update venues set status = 'hidden' where is_demo`.
 
-## Directions links (no API key)
+## Directions links (no API key, no coordinates)
 
-- Google Maps (works everywhere): `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`
-- Apple Maps (on iOS): `https://maps.apple.com/?daddr=<lat>,<lng>`
+The destination is the URL-encoded address text, `encodeURIComponent(`${address}, ${city}, FL`)` (D18):
+
+- Google Maps (works everywhere): `https://www.google.com/maps/dir/?api=1&destination=<encoded address>`
+- Apple Maps (on iOS): `https://maps.apple.com/?daddr=<encoded address>`
 
 Detect iOS with feature checks or the user agent. Always show the address as text too.
 
@@ -294,7 +297,7 @@ Detect iOS with feature checks or the user agent. Always show the address as tex
 |---|---|---|---|---|---|
 | Read matches | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Write matches | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Read approved venues and listings | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read approved venues and listings (`venues_for_match`, `venue_cities`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Read pending or hidden venue | ❌ | ❌ | ✅ | ❌ | ✅ |
 | Create venue | ❌ | ✅ (becomes owner, status forced to `pending`) | ✅ | — | ✅ |
 | Edit venue name, address… | ❌ | ❌ | ✅ | ❌ | ✅ |

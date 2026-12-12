@@ -1,4 +1,4 @@
--- Local stand-in for Supabase's auth schema and roles, so docs/03 SQL can be tested on plain Postgres 16 + PostGIS.
+-- Local stand-in for Supabase's auth schema and roles, so docs/03 SQL can be tested on plain Postgres 16 (no PostGIS needed, D18).
 -- Real Supabase projects already have these. Run: stub -> schema blocks from 03-data-model-and-rls.md -> rls-smoke.sql
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth; create schema extensions;

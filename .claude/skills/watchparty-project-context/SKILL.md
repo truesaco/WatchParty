@@ -1,16 +1,16 @@
 ---
 name: watchparty-project-context
-description: WatchParty project context for every agent. The docs map, binding decisions (D1–D12), conventions, task and hand-off protocol through the orchestrator, git and review rules, and architecture decision records. Use at the start of any WatchParty task.
+description: WatchParty project context for every agent. The docs map, binding decisions (D1–D18), conventions, task and hand-off protocol through the orchestrator, git and review rules, and architecture decision records. Use at the start of any WatchParty task.
 ---
 
 # WatchParty project context
 
-WatchParty is a mobile-first PWA for soccer fans in South Florida. A fan picks an upcoming match (EPL, UCL, La Liga, MLS, Liga 1 Peru, national teams) and sees nearby bars showing it, with sound on or off, specials and directions. Bar owners list the matches they show. Bars pay for **Featured**, which the super admin switches on by hand in v1. There are no payments.
+WatchParty is a mobile-first PWA for soccer fans in South Florida. A fan picks an upcoming match (EPL, UCL, La Liga, MLS, Liga 1 Peru, national teams) and sees the bars in their city showing it, with sound on or off, specials and directions. Bar owners list the matches they show. Bars pay for **Featured**, which the super admin switches on by hand in v1. There are no payments.
 
 ## Binding decisions (full text: `docs/decisions.md`)
 - **D1** Static front end + Netlify Functions (TheSportsDB, Claude, GitHub) + Supabase (Auth + Postgres). **No other servers.**
 - **D2** Agent Console Approve commits straight to `main`, which triggers a production deploy.
-- **D3** Netlify **Free** plan: 300 credits/month, hard limit, so the site is *paused* if exceeded. 15 credits per production deploy, so the budget is **max 10 deploys/month**. Docs-only commits skip the build.
+- **D3** Netlify **Free** plan: 300 credits/month, hard limit, so the site is *paused* if exceeded. 15 credits per production deploy, so the budget is **max 10 deploys/month**. Docs-only commits skip the build (the `ignore` rule sits in `[build]`).
 - **D4** One fine-grained GitHub token (this repo, Contents read/write), used **only** by `agent-approve`.
 - **D5** No MFA in v1 (future improvement).
 - **D6** Keep the path allow-list and the spend limits.
@@ -19,6 +19,12 @@ WatchParty is a mobile-first PWA for soccer fans in South Florida. A fan picks a
 - **D9** Demo venues have made-up names labeled "(Demo)" with `is_demo = true`.
 - **D10** An agent's display name and personality live in the body of its agent file.
 - **D11** 12 shared skills. **D12** The orchestrator runs the team, and experts hand off through it.
+- **D13** Public data is read straight from Supabase or from CDN-cached responses, never through a function per request.
+- **D14** Agent models: opus for hard reasoning, sonnet for everyday work, haiku for small jobs.
+- **D15** Fans read venues with `supabase.rpc('venues_for_match')` directly. There is no `venues-for-match` function (ADR 0001).
+- **D16** Every production deploy is counted (`deploy-succeeded` → `deploy_log`), human pushes too. Approve stops at 8 deploys (80%) or when the month's credits pass 80%.
+- **D17** No GitHub Actions CI in v1. Vitest and the secret scan run inside `npm run build`. pgTAP, Playwright + axe and Lighthouse run in the development session before pushing app changes.
+- **D18** No PostGIS and no geolocation in v1. Venues are filtered by city, Featured first, then by name.
 
 ## Docs map (read the relevant one before acting)
 | Area | Doc |
@@ -31,6 +37,7 @@ WatchParty is a mobile-first PWA for soccer fans in South Florida. A fan picks a
 | Agent Console | `docs/06-agent-console.md` |
 | Testing and accessibility | `docs/07-testing-and-accessibility.md` |
 | Team and skills | `docs/expert-roster.md` |
+| Architecture decision records | `docs/adr/` |
 
 Facts marked **(verified)** in the docs were tested live. Facts marked **(to verify)** must be checked before you rely on them.
 

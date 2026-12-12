@@ -127,7 +127,7 @@ A job ("add a Spanish translation of the match list") may take many tool turns a
 
 1. `POST /api/agent/jobs` (synchronous, fast): authenticate, rate-limit and insert an `agent_jobs` row (`status = 'queued'`). Then invoke the background function, for example with `fetch(new URL('/.netlify/functions/agent-job-background', req.url), { method: 'POST', body: JSON.stringify({ jobId }), headers: { 'x-internal-secret': process.env.INTERNAL_JOB_SECRET } })`. Return `{ jobId }`.
 2. `agent-job-background` (**15 min limit**, client gets `202`) runs the **tool loop** with `effort: 'high'`. After each turn it appends events (`thinking…`, `read src/routes/matches.tsx`, `proposal ready`) to `agent_job_events` and updates `agent_jobs.status`.
-3. The page polls `GET /api/agent/jobs/:id` every 2 s, or subscribes to the row with Supabase Realtime.
+3. The page polls `GET /api/agent/jobs/:id` every 2 s. (Supabase Realtime is not used in v1, so the CSP needs no `wss://` source.)
 
 Tools the agent gets (all executed **inside the function**, never by the browser):
 
@@ -150,7 +150,7 @@ The proposal is stored **server-side** (`agent_proposals` table: id, job_id, age
 `POST /api/agent/proposals/:id/approve` sends **only the ID**. The function never accepts file contents from the browser at approval time, so nobody can swap the contents between review and commit. Then:
 
 1. `requireAdmin` (signed-in user with `role = 'admin'`. MFA is a future improvement, D5).
-2. **Deploy budget (D3):** refuse with a clear message if 10 production deploys have already been committed this calendar month.
+2. **Deploy budget (D3, D16):** call `deploys_this_month()`, which counts **every** production deploy in `deploy_log` (human pushes too, written by the `deploy-succeeded` event function). Refuse with a clear message at **8 or more** (80% of the 10-deploy budget), or when the admin has set this month's `credits_over_80` flag.
 3. Load the proposal. Its status must be `pending`.
 4. **Re-validate** every file against the allow-list, size and secret rules. Rules may have changed since the proposal was made.
 5. Check for conflicts: for each file, compare its current blob SHA on `main` with the one stored at proposal time. If any differs, mark the proposal `stale` and ask the agent to redo it.
@@ -220,10 +220,10 @@ The key idea is that **agents can never change the code that enforces these rule
 - Per admin: for example **30 chat turns/hour**, **10 jobs/day**, **20 approvals/day**. Store counters in Supabase with an atomic RPC (`insert … on conflict do update set count = count + 1 returning count`). Blob writes are not atomic counters.
 - Per request: `max_tokens` caps, a history cap of 30 messages, at most 25 tool calls per job, and a 12-minute job cap.
 - Set a monthly **spend limit** on the Anthropic Console workspace used by this key.
-- Netlify **deploy budget**: at most 10 production deploys per month on the Free plan (D3). Every approval is a deploy, so the approve function enforces it.
+- Netlify **deploy budget**: at most 10 production deploys per month on the Free plan (D3). Every app-changing push is a deploy. `deploy-succeeded` logs each one, and the approve function stops at 8 (80%, D16).
 
 ### Prompt injection
-Agents read repository files, and later possibly user content such as venue names and specials. Treat everything an agent reads as **data**. The defenses are structural, not prompt-based: the read-only token in the loop, the allow-list re-checked at approval, a human reviewing every diff, no network tools besides GitHub reads, and no secrets in the agent's context.
+Agents read repository files, and later possibly user content such as venue names and specials. Treat everything an agent reads as **data**. The defenses are structural, not prompt-based: the job loop has **no token and no network tools** (it reads the bundled snapshot, D4), the allow-list is re-checked at approval, a human reviews every diff, and no secrets are in the agent's context.
 
 ### Audit
 Write an `agent_audit` table row for every chat start, job, proposal, approval and rejection: who, when, agent, model, token usage (`usage.input_tokens`, `usage.output_tokens`) and commit SHA.
@@ -258,6 +258,72 @@ create policy "admin read jobs"      on public.agent_jobs       for select to au
 create policy "admin read events"    on public.agent_job_events for select to authenticated using ((select public.is_admin()));
 create policy "admin read proposals" on public.agent_proposals  for select to authenticated using ((select public.is_admin()));
 -- No insert or update policies: only functions using the service-role key write these tables.
+
+-- Audit log (§6): one row per chat start, job, proposal, approval and rejection.
+create table public.agent_audit (
+  id            bigint generated always as identity primary key,
+  actor         uuid references public.profiles(id),
+  action        text not null check (action in ('chat','job','proposal','approve','reject')),
+  agent_id      text, model text, input_tokens int, output_tokens int,
+  proposal_id   uuid references public.agent_proposals(id), commit_sha text,
+  created_at    timestamptz not null default now()
+);
+
+-- Per-admin rate limits (§6): an atomic counter per user, kind and time window.
+create table public.agent_usage (
+  user_id       uuid not null references public.profiles(id) on delete cascade,
+  kind          text not null check (kind in ('chat','job','approve')),
+  window_start  timestamptz not null,          -- start of the hour (chat) or Eastern day (jobs, approvals)
+  count         int not null default 0,
+  primary key (user_id, kind, window_start)
+);
+create function public.bump_usage(p_user uuid, p_kind text, p_window timestamptz) returns int
+language sql security definer set search_path = '' as $$
+  insert into public.agent_usage (user_id, kind, window_start, count) values (p_user, p_kind, p_window, 1)
+  on conflict (user_id, kind, window_start) do update set count = public.agent_usage.count + 1
+  returning count;
+$$;
+
+-- Deploy budget (D3, D16): every production deploy, written by the deploy-succeeded event function.
+create table public.deploy_log (
+  deploy_id     text primary key,              -- Netlify deploy ID: a repeated event is not counted twice
+  commit_ref    text,
+  context       text not null,                 -- only 'production' rows are written
+  created_at    timestamptz not null default now()
+);
+create table public.deploy_budget (
+  month           date primary key,            -- first day of the month (Eastern time)
+  credits_over_80 boolean not null default false,  -- set by an admin after the weekly dashboard check (D3 rule 4)
+  set_by          uuid references public.profiles(id),
+  updated_at      timestamptz not null default now()
+);
+create function public.deploys_this_month() returns int
+language sql stable security definer set search_path = '' as $$
+  select count(*)::int from public.deploy_log
+   where context = 'production'
+     and created_at >= (date_trunc('month', now() at time zone 'America/New_York') at time zone 'America/New_York');
+$$;
+create function public.admin_set_credits_over_80(p_over boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  insert into public.deploy_budget (month, credits_over_80, set_by)
+  values (date_trunc('month', now() at time zone 'America/New_York')::date, p_over, (select auth.uid()))
+  on conflict (month) do update set credits_over_80 = excluded.credits_over_80,
+                                    set_by = excluded.set_by, updated_at = now();
+end $$;
+
+alter table public.agent_audit   enable row level security;
+alter table public.agent_usage   enable row level security;
+alter table public.deploy_log    enable row level security;
+alter table public.deploy_budget enable row level security;
+create policy "admin read audit"  on public.agent_audit   for select to authenticated using ((select public.is_admin()));
+create policy "admin read deploys" on public.deploy_log   for select to authenticated using ((select public.is_admin()));
+create policy "admin read budget" on public.deploy_budget for select to authenticated using ((select public.is_admin()));
+-- agent_usage has no policy: only the service role reads and writes it.
+-- Counters and the deploy count are for the functions only (the console gets "deploys left" from them).
+revoke execute on function public.bump_usage, public.deploys_this_month from public, anon, authenticated;
+revoke execute on function public.admin_set_credits_over_80 from public, anon;
 ```
 
 ## 8. Build checklist for the console
@@ -266,6 +332,7 @@ create policy "admin read proposals" on public.agent_proposals  for select to au
 - [ ] `requireAdmin` in every `/api/agent/*` function (MFA later, D5). Covered by a test: a non-admin gets 403.
 - [ ] The chat stream works on iPhone Safari (SSE through `fetch` + `ReadableStream`).
 - [ ] Jobs: paused and continue path, idempotent restart.
-- [ ] Approve: deploy-budget check, stale detection, atomic multi-file commit to `main`, audit row, deploy link.
+- [ ] Approve: deploy-budget check (stops at 8 deploys, D16), stale detection, atomic multi-file commit to `main`, audit row, deploy link.
+- [ ] `deploy-succeeded` writes one `deploy_log` row per production deploy and ignores other contexts and repeated deploy IDs.
 - [ ] Allow-list unit tests cover traversal (`../`, `%2e%2e`, absolute paths, `netlify/functions/agent-approve.mts`, `.github/workflows/x.yml`).
-- [ ] Secret scan of `dist/` in CI.
+- [ ] Secret scan of `dist/` inside `npm run build`, so a hit fails the Netlify build (no GitHub Actions CI in v1, D17).

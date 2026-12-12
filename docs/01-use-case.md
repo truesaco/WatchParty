@@ -14,8 +14,8 @@ Today fans phone around or scroll Instagram stories. Bars, meanwhile, have no si
 
 | Role | Who | Needs |
 |---|---|---|
-| **Fan** (anonymous or signed in) | Anyone with a phone | Browse upcoming matches. Pick one. See nearby venues showing it, sorted by distance, with Featured venues first. See sound on or off and specials. Tap for directions. Signing in is optional in v1 (it could unlock favorites later). |
-| **Bar owner** (`owner`) | Manager or owner of a bar or restaurant | Create an account. Create and edit **their own** venue (name, address, location, photo, phone, default sound policy). Pick upcoming matches from the feed and mark each one: sound on or off, special, notes. Cannot change Featured status. |
+| **Fan** (anonymous or signed in) | Anyone with a phone | Browse upcoming matches. Pick one. See the venues showing it in their city (v1 filters by city, D18), with Featured venues first. See sound on or off and specials. Tap for directions. Signing in is optional in v1 (it could unlock favorites later). |
+| **Bar owner** (`owner`) | Manager or owner of a bar or restaurant | Create an account. Create and edit **their own** venue (name, address, city, photo, phone, default sound policy). Pick upcoming matches from the feed and mark each one: sound on or off, special, notes. Cannot change Featured status. |
 | **Super admin** (`admin`) | The WatchParty operator | Approve or hide venues. Turn **Featured** on or off (and set an end date) after offline payment. Fix any data. Use the Agent Console (doc 06). |
 
 ## Core user stories (v1)
@@ -23,8 +23,8 @@ Today fans phone around or scroll Instagram stories. Bars, meanwhile, have no si
 Fan:
 
 1. As a fan, I see a list of upcoming matches for the next ~7–10 days, grouped by day in **Eastern time** and filterable by competition (EPL, UCL, La Liga, MLS, Liga 1, national teams).
-2. As a fan, I open a match and see the venues showing it. If I allow location, they are sorted by distance, with **Featured** venues pinned on top and clearly labelled.
-3. As a fan, each venue card shows: name, distance, a **Sound on** or **Sound off** label (text, not only an icon), the special, and buttons for **Directions** (opens Apple Maps or Google Maps) and **Call**.
+2. As a fan, I open a match and see the venues showing it. I can pick my city (Miami, Fort Lauderdale, Doral …, default "All cities"). **Featured** venues are pinned on top and clearly labelled, then the rest by name. The app never asks for my location in v1 (D18).
+3. As a fan, each venue card shows: name, city, a **Sound on** or **Sound off** label (text, not only an icon), the special, and buttons for **Directions** (opens Apple Maps or Google Maps) and **Call**.
 4. As a fan, I can install the app to my home screen and it opens fast, even on a weak connection (cached match list).
 
 Bar owner:
@@ -53,6 +53,7 @@ Not in v1 (explicitly):
 - **Payments.** Featured is switched on by hand. Stripe Checkout or Payment Links can be added later without changing the data model (`featured_until` already exists).
 - Native app store listings (see doc 04 for when that changes).
 - Live scores, push notifications, reviews and ratings, reservations.
+- "Bars near me": location, distance sorting and PostGIS (D18). v1 filters by city.
 - Verifying that a bar has the commercial TV rights to show a match. Owners confirm this in the terms when they list a match. Add a terms checkbox.
 
 ## Success metrics to instrument

@@ -73,7 +73,7 @@ With `viewport-fit=cover`, pad the header and bottom bar with `env(safe-area-ins
 | Icon source | Manifest `icons` | `apple-touch-icon` (180×180). Manifest icons are a fallback. |
 | Push notifications | Web Push (VAPID) | Web Push only works **after the app is added to the Home Screen** (iOS 16.4+), and only after a user gesture asks for permission |
 | Storage | Durable. Can request `navigator.storage.persist()`. | Safari can evict script-written storage for sites not used for a while. Installed Home Screen apps get better persistence. **Treat caches as disposable.** Supabase is the source of truth. |
-| Geolocation | Works (HTTPS + permission prompt) | Works. Ask only after a tap ("Find bars near me"), never on load. |
+| Geolocation | Works (HTTPS + permission prompt) | Works. **Not used in v1** (city filter, D18). When "Bars near me" comes later, ask only after a tap, never on load. |
 
 Install UX for WatchParty:
 
@@ -97,9 +97,8 @@ Use **Workbox** (through `vite-plugin-pwa` if the front end uses Vite) rather th
 |---|---|---|
 | App shell (HTML, JS, CSS, fonts, icons) | **Precache** at build time, with versioned file names | Instant start and offline open |
 | `GET /api/matches*` (public match list) | **Stale-while-revalidate**, max age about 1 day | Opens instantly, even offline, then updates |
-| `GET /api/venues-for-match*` | **Network-first** with a 4 s timeout, then fall back to cache | Freshness matters (specials change) but offline still shows something |
 | Team badges from `r2.thesportsdb.com` | **Cache-first**, expire after 30 days, max 200 entries, `cacheableResponse: {statuses:[0,200]}` | Badges almost never change |
-| Supabase auth, owner and admin API calls, `/api/agent/*` | **Network-only. Never cache.** | Private and per-user data must not land in a shared cache |
+| All Supabase calls (including the fan's `rpc('venues_for_match')`, D15), owner and admin calls, `/api/agent/*` | **Network-only. Never cache.** | Private and per-user data must not land in a shared cache, and specials must be fresh. Offline, the match screen says "You're offline, venues need a connection". |
 | Navigation when offline and not cached | Offline fallback page | |
 
 Update flow: register with `registerType: 'prompt'`. When a new service worker is waiting, show "New version available – Reload". This matters because Agent Console approvals redeploy the site often (doc 06).
@@ -123,7 +122,7 @@ Netlify headers (`netlify.toml`):
 
 ## 5. Do we need a native wrapper (Capacitor)?
 
-**Not for v1.** Everything in scope works as a PWA: listing, maps links, geolocation, sign-in, installing and offline access.
+**Not for v1.** Everything in scope works as a PWA: listing, maps links, sign-in, installing and offline access (and geolocation, when "Bars near me" is added later).
 
 Consider **Capacitor** (wrap the same web code in a native iOS or Android shell) only if one of these becomes a requirement:
 
@@ -138,7 +137,9 @@ Consider **Capacitor** (wrap the same web code in a native iOS or Android shell)
 
 Recommendation: ship the PWA and measure installs. If store presence is needed later, add Capacitor around the **same** build output (`dist/`), so it is not a rewrite. Keep the code free of hard browser-only assumptions: wrap geolocation, sharing and opening maps behind small adapter functions.
 
-## 6. Installability checklist (put this in CI and the PR template)
+## 6. Installability checklist (run in the development session before pushing)
+
+(There is no GitHub Actions CI in v1, D17: the development session runs these checks before pushing.)
 
 - [ ] Manifest is valid. Chrome DevTools → Application → Manifest shows no errors.
 - [ ] 192 px, 512 px and maskable icons exist. `apple-touch-icon` is 180 px.
