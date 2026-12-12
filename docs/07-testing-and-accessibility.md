@@ -39,7 +39,8 @@ select is((select count(*) from venues where owner_id <> '<owner-a-uuid>' and st
 - The secret scanner flags `sk-ant-…`, `github_pat_…`, a JWT and `VITE_SUPABASE_SERVICE_ROLE_KEY`.
 - Approve with a changed blob SHA → `stale`, and no GitHub write calls are made.
 - Approve sends only `proposalId`, and a body containing `files` is ignored.
-- A non-admin JWT gets 403 on every `/api/agent/*` route. An `aal1` admin token gets 403 on approve.
+- A non-admin JWT gets 403 on every `/api/agent/*` route. Approve returns a clear error when the monthly deploy budget (D3) is used up, and makes no GitHub call.
+- Agent jobs make **no** GitHub requests (D4). Assert that the job loop never reads `GITHUB_TOKEN`.
 
 **E2E journeys (Playwright, mobile):**
 1. Fan: open `/` → sees matches grouped by Eastern day → filters to La Liga → opens a match → grants geolocation (`context.grantPermissions(['geolocation'])`, `geolocation: {latitude: 25.77, longitude: -80.19}`) → Featured venue is first → the Directions link has the right `destination=` parameter.

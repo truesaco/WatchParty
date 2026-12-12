@@ -1,5 +1,7 @@
 # 05 — Architecture: static Netlify site + Netlify Functions + Supabase
 
+> Plan: **Netlify Free** (300 credits/month, hard limit, so the site pauses if exceeded). See the credit budget in [decisions.md](decisions.md) D3.
+
 Sources: Netlify docs on [Functions overview](https://docs.netlify.com/build/functions/overview/), [Functions configuration](https://docs.netlify.com/build/functions/configuration/) (60 s sync, 15 min background, 20 MB streamed), [Functions API](https://docs.netlify.com/build/functions/api/) (streaming, `context.waitUntil`), [Background Functions](https://docs.netlify.com/build/functions/background-functions/), [Scheduled Functions](https://docs.netlify.com/build/functions/scheduled-functions/) (30 s), [Caching overview](https://docs.netlify.com/build/caching/caching-overview/) (`durable`, `stale-while-revalidate`), Netlify Blobs, environment variables. Supabase docs on Auth, Postgres and RLS.
 
 ## 1. Big picture
@@ -64,7 +66,10 @@ Why this split:
 
 [functions]
   node_bundler   = "esbuild"
-  included_files = ["generated/agents.json"]
+  included_files = ["generated/agents.json", "src/**", "public/**", "docs/**", "tests/**", "index.html"]  # D4: source snapshot for agent jobs
+
+  # D3: skip builds (and deploy credits) when only docs or agent files changed. Exit 0 = skip.
+  ignore    = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)docs' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)*.md'"
 
 [[redirects]]                        # clean API paths
   from = "/api/*"
@@ -82,7 +87,7 @@ Why this split:
 ## 3. Main data flows
 
 **Match feed (server → DB → CDN → phone)**
-1. Every 3 h the scheduled function `refresh-matches` (30 s limit) calls `refresh-matches-background` and returns.
+1. Every 6 h (decision D3) the scheduled function `refresh-matches` (30 s limit) calls `refresh-matches-background` and returns.
 2. The background function makes about 31 paced TheSportsDB calls (doc 02 §2), saves raw JSON to Blobs and upserts normalized rows into `matches` with the service-role key.
 3. `GET /api/matches?from=now&days=10&league=…` reads Supabase and responds with `Netlify-CDN-Cache-Control: public, durable, max-age=300, stale-while-revalidate=3600`.
 4. The phone's service worker caches it stale-while-revalidate. The UI groups it by Eastern-time day.
@@ -111,9 +116,8 @@ Set in Netlify → Site configuration → Environment variables. Mark secrets as
 | `SUPABASE_SERVICE_ROLE_KEY` | functions | **yes** | Bypasses RLS. Use it only in `refresh-matches-background` and admin jobs. |
 | `TSDB_KEY` | functions | no | `123` for now. A premium key later. |
 | `ANTHROPIC_API_KEY` | agent functions | **yes** | doc 06 |
-| `GITHUB_TOKEN` | agent-approve | **yes** | Fine-grained PAT, this repo only (doc 06) |
+| `GITHUB_TOKEN` | agent-approve **only** | **yes** | One fine-grained PAT: this repo only, Contents read/write (D4) |
 | `GITHUB_REPO` | agent functions | no | `truesaco/WatchParty` |
-| `AGENT_ADMIN_EMAILS` | agent functions | no | Optional extra allow-list on top of `role = 'admin'` |
 
 **Rule:** a variable whose name carries the bundler's public prefix (`VITE_`, `PUBLIC_`, `NEXT_PUBLIC_` …) is compiled into JavaScript that anyone can read. Secrets must never carry one. Add a CI check that fails if `dist/` contains `sk-ant-`, `github_pat_`, `ghp_` or the service-role JWT.
 

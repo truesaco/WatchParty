@@ -1,0 +1,55 @@
+# WatchParty — guide for Claude Code
+
+WatchParty is a mobile-first PWA for soccer fans in South Florida. Fans pick an upcoming match and find nearby bars showing it (sound on or off, specials, directions). Bar owners list the matches they show, and bars pay for a Featured spot (switched on by hand by the admin in v1). It is a **static front end on Netlify + Netlify Functions + Supabase, with no other servers**.
+
+Read `docs/README.md` first. **`docs/decisions.md` is binding** and overrides older text anywhere else.
+
+## The team
+
+The project is built by a team of 14 project subagents in `.claude/agents/`, defined in `docs/expert-roster.md`:
+
+| Agent | Role |
+|---|---|
+| `orchestrator` | Runs the team: plans, assigns, routes hand-offs, enforces gates |
+| `agent-builder` | Meta agent: builds and improves the agents and skills, runs agent evals |
+| `software-architect` | System design, boundaries, ADRs, architecture review |
+| `sports-data-engineer` | TheSportsDB integration, match refresh, Eastern time |
+| `marketplace-product-lead` | Bar owner onboarding, listings, Featured model, scope and metrics |
+| `supabase-engineer` | Schema, Auth, fan/owner/admin roles, RLS and its tests |
+| `pwa-engineer` | Manifest, service worker, offline, iPhone/Android install |
+| `security-engineer` | Threat model and security review (can veto) |
+| `agent-console-engineer` | In-app Agent Console: Claude API, jobs, Approve → commit to `main` |
+| `ui-designer-apple-liquid-glass` (Sable) | Liquid Glass-inspired visual design and design tokens |
+| `ux-designer-apple-hig` (Wren) | HIG flows, navigation, accessibility, English/Spanish copy |
+| `qa-engineer` | Tests, definition of done, device checks (can block) |
+| `netlify-engineer` | Build, deploy, function config, caching, env vars, credit budget |
+| `frontend-engineer` | Builds the screens from the designs |
+
+Each agent preloads its shared knowledge from the **12 project skills** in `.claude/skills/` through the `skills:` field. Every agent loads `watchparty-project-context`. The others are `agent-authoring-and-evals`, `thesportsdb-match-data`, `supabase-data-auth-rls`, `netlify-platform`, `pwa-frontend`, `apple-hig-liquid-glass-design`, `accessibility-and-localization`, `venue-marketplace-product`, `agent-console-claude-github`, `security-guardrails` and `quality-gates-testing`.
+
+## How the team works
+
+- **Start a team session with `claude --agent orchestrator`.** The orchestrator then runs as the main thread and can start the experts as subagents. (In an ordinary session you can also ask Claude to "use the orchestrator agent".)
+- **The orchestrator runs experts in parallel.** Independent tasks start together, with several Agent calls at once (for example design, data, platform and console tracks). Tasks run in sequence only when one needs another's output.
+- **Agents hand work to each other through the orchestrator.** Experts cannot start other agents (`disallowedTools: Agent`). Each expert ends its task with a hand-off note (status, changed files, decisions, "needs from others", risks, how to verify). The orchestrator reads it and starts the next expert with that context.
+- **Gates:** `security-engineer` reviews anything touching auth, secrets, functions, agents or user content. `qa-engineer` checks the definition of done. Either can block. `software-architect` can block changes that break the no-other-servers architecture.
+- Agent display names and personalities live in the **body** of each agent file (`# Name` heading + `**Personality:**` line). The deployed Agent Console reads them from there (decision D10).
+
+## Rules for every session
+
+- **Netlify Free plan (D3):** every app-changing commit to `main` is a production deploy that costs 15 of the 300 monthly credits. If the credits run out, the site is paused. Budget: **10 deploys per month**. Batch app changes. Commits that only touch `docs/`, `.claude/`, `CLAUDE.md` or `*.md` skip the build.
+- Never put secrets in client code or in public env vars. Only Netlify Functions hold `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` (the token is used only by `agent-approve`, D4).
+- Never call TheSportsDB from the browser or in CI. Free key `123`, ≥ 2.1 s between calls (D7).
+- Times are stored in UTC and shown in `America/New_York`.
+- Demo venues use made-up names labeled "(Demo)" (D9).
+- If a doc is wrong, fix it in the same change. Changes to `docs/decisions.md` need the project lead's approval.
+
+## Useful commands
+
+```bash
+bash docs/scripts/check-thesportsdb.sh
+```
+
+(This re-verifies the TheSportsDB free-key behaviour, about 16 calls.)
+
+`docs/scripts/supabase-auth-stub.sql` + `docs/scripts/rls-smoke.sql` test the schema and RLS on plain Postgres (see doc 03).

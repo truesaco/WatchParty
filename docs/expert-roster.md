@@ -2,7 +2,7 @@
 
 **Project decision this roster serves:** WatchParty is a PWA on Netlify. It has a static front end, Netlify Functions for the TheSportsDB, Claude and GitHub calls, Supabase for login and venue data, and **no other servers**.
 
-Each expert below becomes one agent file in `.claude/agents/<id>.md`, in the format described in [06-agent-console.md](06-agent-console.md) §1. The Agent Console lists them by **name, model and personality**. Model aliases map to `opus` → `claude-opus-5-5`, `sonnet` → `claude-sonnet-5-5`, `haiku` → `claude-haiku-5-5`.
+Each expert below is a project subagent in `.claude/agents/<id>.md` (built, see [CLAUDE.md](../CLAUDE.md)), in the format described in [06-agent-console.md](06-agent-console.md) §1 and decision D10. The Agent Console lists them by **name, model and personality**. Model aliases map to `opus` → `claude-opus-5-5`, `sonnet` → `claude-sonnet-5-5`, `haiku` → `claude-haiku-5-5`.
 
 ## 1. The team (14 agents)
 
@@ -25,7 +25,7 @@ Each expert below becomes one agent file in `.claude/agents/<id>.md`, in the for
 | 13 | `netlify-engineer` | Netlify engineer | sonnet | Owns build, deploy and hosting: `netlify.toml`, Functions configuration and time limits, scheduled and background functions, CDN caching and Blobs, environment variables and deploy contexts, and rollback. |
 | 14 | `frontend-engineer` | Front-end engineer *(added)* | sonnet | Implements the screens Sable and Wren design (Vite app, components, routing, supabase-js calls, i18n, Eastern-time display), so designers design and the specialists stay in their lane. |
 
-Personality lines for the agent files' `description` field (shown in the console):
+Personality lines. Per decision D10 they live in the **body** of each agent file (a `**Personality:**` line under the `# Name` heading), not in the frontmatter. The Agent Console reads them from there:
 
 | Agent | Personality (one line) |
 |---|---|
@@ -44,111 +44,59 @@ Personality lines for the agent files' `description` field (shown in the console
 | netlify-engineer | Steady operator. Knows every limit and keeps rollback one click away. |
 | frontend-engineer | Detail-oriented implementer. Pixel-faithful to the design, strict about accessibility. |
 
-## 2. Skills and which agents share them
+## 2. The 12 shared skills (decision D11)
 
-Each skill becomes a reusable section (or a shared skill file) that every agent listing it loads. **Owner** = the agent accountable for the skill's quality and for keeping its doc current. **Shared by** = other agents that use it.
+The first draft had 34 fine-grained skills. They are merged into **12 essential shared skills**. Each is a project skill at `.claude/skills/<skill>/SKILL.md`, and each agent preloads its skills through the `skills:` field in its frontmatter (Claude Code injects the full skill content at startup).
 
-### Team and process
-
-| # | Skill | What it covers | Owner | Shared by |
+| # | Skill (`.claude/skills/…`) | What it covers | Merged from | Owner |
 |---|---|---|---|---|
-| S1 | Project docs literacy | Read `docs/` (README, 01–07, this roster) before acting. Update the doc when reality differs. | orchestrator | **all 14 agents** |
-| S2 | Planning and hand-off protocol | Breaking work into tasks, acceptance criteria, hand-off notes, status reporting | orchestrator | software-architect, agent-builder, marketplace-product-lead |
-| S3 | Git workflow and code review | Small focused changes, clear commit messages, reviewing diffs, keeping `main` deployable | orchestrator | software-architect, security-engineer, qa-engineer, all engineers (4, 6, 7, 9, 13, 14) |
-| S4 | Agent authoring | `.claude/agents` front matter (name, description, model, tools), system prompts, choosing a model and effort, scoping tools | agent-builder | orchestrator, agent-console-engineer |
-| S5 | Agent evaluation | Test tasks for each agent, scoring output, regression checks before changing a prompt | agent-builder | qa-engineer, orchestrator |
-| S6 | Architecture decision records | Writing and checking decisions and trade-offs (`docs/adr/`) | software-architect | orchestrator, netlify-engineer, supabase-engineer, security-engineer |
+| K1 | `watchparty-project-context` | Docs map, decision log, conventions, task and hand-off protocol, git and review rules, architecture decision records | S1, S2, S3, S6 | orchestrator |
+| K2 | `agent-authoring-and-evals` | `.claude/agents` and `.claude/skills` formats, prompts, model and tool choice, agent evals | S4, S5 | agent-builder |
+| K3 | `thesportsdb-match-data` | Free-key endpoints and caps, round strategy and `intRound = 0` fallback, IDs, pacing, normalization, UTC → Eastern time | S7, S8 | sports-data-engineer |
+| K4 | `supabase-data-auth-rls` | Schema, migrations, PostGIS, Auth, fan/owner/admin roles, RLS, protected columns, admin RPCs | S9, S10, S11 | supabase-engineer |
+| K5 | `netlify-platform` | Function types and limits, caching and Blobs, `netlify.toml`, env vars, deploy contexts, **Free-plan credit budget** | S12, S13, S14 | netlify-engineer |
+| K6 | `pwa-frontend` | Manifest, service worker, offline, iOS/Android install quirks, Vite front end, supabase-js, safe rendering | S15, S16, S17 | pwa-engineer |
+| K7 | `apple-hig-liquid-glass-design` | Apple HIG flows and navigation, Liquid Glass materials, type, color, motion, design tokens | S18, S19 | ux-designer-apple-hig (flows) with ui-designer-apple-liquid-glass (visuals) |
+| K8 | `accessibility-and-localization` | WCAG 2.2 AA, contrast over glass, touch targets, screen readers, en / es-US | S20, S21 | ux-designer-apple-hig |
+| K9 | `venue-marketplace-product` | Owner onboarding, listings, venue approval, Featured, demo venues, metrics | S22, S23 | marketplace-product-lead |
+| K10 | `agent-console-claude-github` | Claude API, the job loop on a bundled snapshot, proposals, Approve → atomic commit to `main`, deploy budget | S24, S25, S26 | agent-console-engineer |
+| K11 | `security-guardrails` | Threat model, prompt injection, secrets, single GitHub token, path allow-list, rate and spend limits, CSP | S27–S31 | security-engineer |
+| K12 | `quality-gates-testing` | Vitest, pgTAP, function mocks, Playwright mobile, axe, fixtures, real-device checks, definition of done | S32, S33, S34 | qa-engineer |
 
-### Data and back end
+## 3. Which agents share each skill
 
-| # | Skill | What it covers | Owner | Shared by |
-|---|---|---|---|---|
-| S7 | TheSportsDB API (free key) | Endpoints that work, result caps, round strategy, `intRound = 0` fallback, IDs, 30 req/min pacing (doc 02) | sports-data-engineer | netlify-engineer, qa-engineer (fixtures) |
-| S8 | Time zones and dates | UTC storage, `America/New_York` display, DST, Eastern-day grouping, `Intl`, `<time>` | sports-data-engineer | frontend-engineer, qa-engineer, ux-designer-apple-hig |
-| S9 | Postgres schema and migrations | Tables, constraints, indexes, migrations in `supabase/migrations`, PostGIS distance queries | supabase-engineer | software-architect, sports-data-engineer (matches upsert) |
-| S10 | Row level security and roles | fan / owner / admin, `(select auth.uid())`, protected columns via trigger, admin RPCs, the role matrix (doc 03) | supabase-engineer | security-engineer, qa-engineer, marketplace-product-lead (defines who may do what) |
-| S11 | Supabase Auth | Magic link / password sign-up, sessions in the PWA, admin MFA (`aal2`), verifying JWTs in functions | supabase-engineer | security-engineer, agent-console-engineer, frontend-engineer |
+● = owner · ○ = preloads the skill
 
-### Netlify platform
+| Agent | K1 context | K2 agents | K3 sports data | K4 Supabase | K5 Netlify | K6 PWA/FE | K7 design | K8 a11y/i18n | K9 marketplace | K10 console | K11 security | K12 QA |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| orchestrator | ● | ○ | | | | | | | ○ | | | ○ |
+| agent-builder | ○ | ● | | | | | | | | ○ | ○ | ○ |
+| software-architect | ○ | | | ○ | ○ | | | | | ○ | ○ | |
+| sports-data-engineer | ○ | | ● | ○ | ○ | | | | | | | ○ |
+| marketplace-product-lead | ○ | | | ○ | | | ○ | ○ | ● | | | |
+| supabase-engineer | ○ | | | ● | | | | | ○ | | ○ | ○ |
+| pwa-engineer | ○ | | | | ○ | ● | | ○ | | | | ○ |
+| security-engineer | ○ | | | ○ | ○ | | | | | ○ | ● | |
+| agent-console-engineer | ○ | ○ | | ○ | ○ | | | | | ● | ○ | ○ |
+| ui-designer-apple-liquid-glass (Sable) | ○ | | | | | ○ | ● (visuals) | ○ | | | | |
+| ux-designer-apple-hig (Wren) | ○ | | | | | ○ | ● (flows) | ● | ○ | | | |
+| qa-engineer | ○ | | ○ | ○ | | ○ | | ○ | | | ○ | ● |
+| netlify-engineer | ○ | | ○ | | ● | ○ | | | | | ○ | |
+| frontend-engineer | ○ | | ○ | ○ | | ○ | ○ | ○ | | | | ○ |
 
-| # | Skill | What it covers | Owner | Shared by |
-|---|---|---|---|---|
-| S12 | Netlify Functions | Sync (60 s), streaming (60 s / 20 MB), background (15 min, 202), scheduled (30 s), `config.path`, `included_files` | netlify-engineer | sports-data-engineer, agent-console-engineer, software-architect |
-| S13 | Netlify caching and Blobs | `Netlify-CDN-Cache-Control` with `durable` and `stale-while-revalidate`, cache tags and purge, `@netlify/blobs` stores | netlify-engineer | sports-data-engineer, pwa-engineer, agent-console-engineer |
-| S14 | Deploys, environment variables and contexts | `netlify.toml`, build command, Deploy Previews, per-context env vars, secret values scoped to Functions, rollback | netlify-engineer | security-engineer, agent-console-engineer, qa-engineer |
-
-### Mobile, front end and design
-
-| # | Skill | What it covers | Owner | Shared by |
-|---|---|---|---|---|
-| S15 | PWA platform | Manifest, icons and maskable icons, service worker with Workbox strategies, offline, update prompt (doc 04) | pwa-engineer | frontend-engineer, qa-engineer, netlify-engineer (headers) |
-| S16 | iOS and Android web quirks | Add to Home Screen, no `beforeinstallprompt` on iOS, safe areas, standalone mode, storage eviction, geolocation UX, when to use Capacitor or a TWA | pwa-engineer | ux-designer-apple-hig, ui-designer-apple-liquid-glass, qa-engineer, frontend-engineer |
-| S17 | Front-end implementation | Vite app, components, routing, supabase-js, state, performance budgets, safe rendering (DOMPurify) | frontend-engineer | pwa-engineer, agent-console-engineer |
-| S18 | Apple HIG UX | Information architecture, tab and navigation patterns, flows, touch ergonomics, empty and error states, onboarding | ux-designer-apple-hig | ui-designer-apple-liquid-glass, marketplace-product-lead, frontend-engineer |
-| S19 | Liquid Glass visual design | Translucent materials and layering, depth, SF-style type scale, color and dark mode, icons, motion with reduced-motion fallbacks, design tokens as CSS variables | ui-designer-apple-liquid-glass | ux-designer-apple-hig, frontend-engineer |
-| S20 | Accessibility (WCAG 2.2 AA) | Semantics, labels, contrast over translucent surfaces, 44 px targets, focus, screen readers (VoiceOver, TalkBack), zoom (doc 07 §3) | ux-designer-apple-hig | ui-designer-apple-liquid-glass, frontend-engineer, qa-engineer, pwa-engineer |
-| S21 | Localization (en / es-US) | Message files, `Intl` formatting per locale, `lang` attribute, copy for South Florida's Spanish-speaking fans and owners | ux-designer-apple-hig | frontend-engineer, marketplace-product-lead, qa-engineer |
-
-### Product
-
-| # | Skill | What it covers | Owner | Shared by |
-|---|---|---|---|---|
-| S22 | Two-sided marketplace product | Owner onboarding and approval, listing quality, Featured ranking and pricing (manual in v1, `featured_until`), terms on broadcast rights, success metrics (doc 01) | marketplace-product-lead | orchestrator, ux-designer-apple-hig, supabase-engineer |
-| S23 | Product analytics | Events such as "directions tapped" and Featured share of taps, privacy-respecting measurement | marketplace-product-lead | frontend-engineer, qa-engineer |
-
-### Agent Console and security
-
-| # | Skill | What it covers | Owner | Shared by |
-|---|---|---|---|---|
-| S24 | Claude API | Messages API, current model IDs, streaming, tool use with `strict` tools (no forced `tool_choice` on Opus 5.5), effort, `refusal` handling, fallbacks, prompt caching, token usage | agent-console-engineer | agent-builder, security-engineer |
-| S25 | GitHub REST and Git Database API | Contents API (`sha` for updates), atomic multi-file commits (trees → commit → ref), branch + PR option, fine-grained PAT scopes | agent-console-engineer | security-engineer, netlify-engineer |
-| S26 | Long-running jobs | Background-function job loop, progress in Supabase, polling or Realtime, checkpoint and continue, idempotency | agent-console-engineer | netlify-engineer, software-architect |
-| S27 | Threat modeling and prompt injection | Trust boundaries, untrusted repo and user content, human-in-the-loop approval, XSS on admin pages | security-engineer | agent-console-engineer, software-architect, agent-builder |
-| S28 | Secrets management and scanning | No secrets in the browser or in public env prefixes, scanning `dist/` and proposals, token rotation | security-engineer | netlify-engineer, agent-console-engineer, qa-engineer |
-| S29 | Path allow-list enforcement | Normalization, traversal defense, deny-list for guardrail code (`netlify/**`, `.github/**`, `.claude/**`, lockfiles) | security-engineer | agent-console-engineer, qa-engineer |
-| S30 | Rate limiting and cost control | Per-user quotas (atomic Supabase counters), Anthropic spend limits, TheSportsDB pacing, Netlify rate-limit rules | security-engineer | agent-console-engineer, sports-data-engineer, netlify-engineer |
-| S31 | Security headers and CSP | CSP, Permissions-Policy, Referrer-Policy and the rest in `netlify.toml` | security-engineer | netlify-engineer, pwa-engineer |
-
-### Quality
-
-| # | Skill | What it covers | Owner | Shared by |
-|---|---|---|---|---|
-| S32 | Automated testing | Vitest, pgTAP / `supabase test db`, function tests with mocks, Playwright with mobile devices, `@axe-core/playwright`, Lighthouse CI | qa-engineer | supabase-engineer (pgTAP), frontend-engineer (unit), pwa-engineer (offline/e2e), agent-console-engineer (function tests) |
-| S33 | Fixtures and mocks for third parties | Recorded TheSportsDB responses, mocked Claude and GitHub. No real external calls in CI. | qa-engineer | sports-data-engineer, agent-console-engineer |
-| S34 | Real-device verification | Install and journey checks on a physical iPhone and Android phone | qa-engineer | pwa-engineer, ux-designer-apple-hig |
-
-## 3. Skill matrix (agent × skill group)
-
-● = owns at least one skill in the group · ○ = uses skills in the group
-
-| Agent | Team & process (S1–S6) | Data & back end (S7–S11) | Netlify (S12–S14) | Mobile, FE & design (S15–S21) | Product (S22–S23) | Console & security (S24–S31) | Quality (S32–S34) |
-|---|---|---|---|---|---|---|---|
-| orchestrator | ● | | | | ○ | | ○ |
-| agent-builder | ● | | | | | ○ | ○ |
-| software-architect | ● | ○ | ○ | | | ○ | |
-| sports-data-engineer | ○ | ● | ○ | | | ○ | ○ |
-| marketplace-product-lead | ○ | ○ | | ○ | ● | | |
-| supabase-engineer | ○ | ● | | | ○ | | ○ |
-| pwa-engineer | ○ | | ○ | ● | | ○ | ○ |
-| security-engineer | ○ | ○ | ○ | | | ● | |
-| agent-console-engineer | ○ | ○ | ○ | ○ | | ● | ○ |
-| Sable (ui-designer-apple-liquid-glass) | ○ | | | ● | | | |
-| Wren (ux-designer-apple-hig) | ○ | ○ | | ● | ○ | | ○ |
-| qa-engineer | ○ | ○ | ○ | ○ | ○ | ○ | ● |
-| netlify-engineer | ○ | ○ | ● | ○ | | ○ | |
-| frontend-engineer | ○ | ○ | | ● | ○ | ○ | ○ |
+Every skill is shared by at least 3 agents, and K1 is shared by all 14.
 
 ## 4. Roles considered and not added
 
 | Role | Why it is not a separate agent |
 |---|---|
 | Back-end engineer | There are no servers. Back-end work is split between `supabase-engineer` (DB, Auth, RLS) and `netlify-engineer`, `sports-data-engineer` and `agent-console-engineer` (Functions). |
-| Accessibility specialist | Wren owns S20 and QA enforces it with axe and real devices. Add a specialist only if an audit fails repeatedly. |
-| Localization / translator | Spanish copy is small in v1, so Wren owns S21. Add a translator agent if more languages arrive. |
+| Accessibility specialist | Wren owns K8 and QA enforces it with axe and real devices. Add a specialist only if an audit fails repeatedly. |
+| Localization / translator | Spanish copy is small in v1, so Wren owns K8. Add a translator agent if more languages arrive. |
 | DevOps / SRE | Netlify is the platform. `netlify-engineer` covers deploys, env vars and rollback. |
 | Payments engineer | No payments in v1 (Featured is set by hand). Add one when Stripe is introduced. |
-| Data analyst | `marketplace-product-lead` owns the few v1 metrics (S23). |
-| Technical writer | Every agent keeps its own doc current (S1). The orchestrator checks it. |
+| Data analyst | `marketplace-product-lead` owns the few v1 metrics (K9). |
+| Technical writer | Every agent keeps its own doc current (K1). The orchestrator checks it. |
 | Legal / compliance | Out of scope for agents. A human reviews the owner terms (broadcast rights) and the privacy policy. |
 
 ## 5. How the team works together
@@ -169,11 +117,12 @@ Admin (you) ──► orchestrator ──► plans with software-architect + mar
                                     ▼
           proposal in the Agent Console → Admin clicks Approve → commit → Netlify deploy
                                     ▲
-          agent-builder watches outcomes and tunes the agents (S4, S5)
+          agent-builder watches outcomes and tunes the agents (K2)
 ```
 
 Rules every agent follows:
 1. Only the orchestrator assigns work. Experts hand finished work back to it.
-2. Changes go through the Agent Console approval. No agent commits directly.
+2. In the deployed app, changes go through Agent Console approval (direct commit to `main` on Approve, D2). In a local Claude Code session, the human reviews and commits.
 3. Security and QA can block a change. The architect can block a change that breaks the architecture. The orchestrator resolves disagreements, or escalates them to the admin.
-4. Model defaults are in §1. The agent-builder may change a model or effort only after an eval shows a measured gain (S5).
+4. Model defaults are in §1. The agent-builder may change a model or effort only after an eval shows a measured gain (K2).
+5. Start a team session with `claude --agent orchestrator`. The orchestrator runs independent tasks **in parallel**. Experts cannot start other agents. They hand work to each other **through the orchestrator** (decision D12).

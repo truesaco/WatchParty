@@ -1,5 +1,7 @@
 # 06 — Agent Console (inside the deployed app)
 
+> Decisions D2–D6 and D10 in [decisions.md](decisions.md) apply to this page and override anything older here.
+
 Goal: an admin-only page, `/admin/agents`, that:
 
 1. lists every agent defined in `.claude/agents/*.md` with its **name, model and personality**;
@@ -15,15 +17,23 @@ Agents use the Claude Code subagent format: one Markdown file per agent, with YA
 ```markdown
 ---
 name: pwa-engineer
-description: Calm, methodical PWA specialist. Explains trade-offs in plain words and always checks iPhone behaviour.
+description: Mobile/PWA expert for WatchParty. Use proactively for manifest, service worker, offline, install and iPhone/Android behaviour.
 model: sonnet            # opus | sonnet | haiku | inherit | a full model ID
-tools: Read, Grep, Glob, Edit   # used by Claude Code. The console uses its own tool set (section 4).
+tools: Read, Grep, Glob, Edit, Write, Bash   # used by Claude Code. The console uses its own tool set (section 4).
+disallowedTools: Agent
+skills:
+  - watchparty-project-context
+  - pwa-frontend
 ---
-You are the PWA engineer for WatchParty. Read docs/04-pwa-installability.md before …
+# Pwa engineer — Mobile/PWA expert
+
+**Personality:** Mobile-obsessed. Tests on a real iPhone before calling anything done.
+
+You are the PWA engineer for WatchParty. …
 ```
 
-- **Name** = `name`. **Model** = `model`. **Personality** = `description`, a one-line persona. The body is the **system prompt**.
-- If you want a separate personality field, add `personality:` to the front matter. The console reads it if present. **(To verify:** check that Claude Code ignores unknown front-matter keys before relying on this.)
+- **Decision D10** ([decisions.md](decisions.md)): the frontmatter holds only Claude Code's own fields (`name`, `description`, `tools`, `disallowedTools`, `model`, `skills`, `color`). The **display name** is the body's first `# ` heading, and the **personality** is the body line that starts with `**Personality:**`. The rest of the body is the **system prompt**. The `description` field is routing text for Claude Code ("use proactively when…"), not the persona.
+- **Model** = `model`.
 
 Netlify Functions cannot read arbitrary repo files at runtime. So **at build time** a script (`scripts/build-agents.mjs`) parses `.claude/agents/*.md` (with `gray-matter`) into `generated/agents.json`. The file is shipped to functions via `[functions] included_files` (doc 05). The `/api/agent/list` function returns only `{ id, name, model, personality }`. **System prompts are not sent to the browser.**
 
@@ -45,7 +55,7 @@ GET  /api/agent/list  ───────────────────�
 POST /api/agent/chat  {agentId, messages} ► agent-chat (auth, rate limit) ── stream ──► api.anthropic.com
        ◄──── text/event-stream (tokens) ────┘
 POST /api/agent/jobs  {agentId, task} ────► agent-job-start → invokes agent-job-background (15 min)
-                                                 ├─ tool loop: read_file/list_files ────► GitHub (read-only token)
+                                                 ├─ tool loop: read_file/list_files ──── bundled source snapshot (no GitHub)
                                                  └─ propose_change → saves Proposal (Supabase)
 GET  /api/agent/jobs/:id  (poll 2 s) ─────► agent-job-status (job events + proposal diff)
 POST /api/agent/proposals/:id/approve ────► agent-approve (auth, re-validate, commit) ──► GitHub (write token)
@@ -123,8 +133,8 @@ Tools the agent gets (all executed **inside the function**, never by the browser
 
 | Tool | Does | Guard |
 |---|---|---|
-| `list_files(prefix)` | GitHub `GET /repos/{o}/{r}/git/trees/{sha}?recursive=1`, filtered | Read-only token. Secret-looking paths hidden. |
-| `read_file(path)` | GitHub `GET /repos/{o}/{r}/contents/{path}?ref={baseSha}` | Read-only token, 200 KB max |
+| `list_files(prefix)` | Lists files in the source snapshot bundled into the function at build time (`included_files`: allow-listed paths only) | No GitHub call, no token (decision D4) |
+| `read_file(path)` | Reads a file from the same bundled snapshot (the code of the current production deploy, commit `COMMIT_REF`) | 200 KB max |
 | `propose_change({ title, rationale, files:[{path, action: create\|update\|delete, content}] })` | **Saves a proposal.** Does not commit. | Allow-list, size and secret checks (section 7). Stores `baseSha` and each file's current blob `sha`. |
 
 Loop limits: at most 25 tool calls and 12 minutes per job (stop cleanly before 15). Use `max_tokens` of about 16k per turn and an optional task budget. If the job runs out of time, save the conversation to Blobs (`getStore('agent-jobs').setJSON(jobId, state)`) and mark it `paused`, with a **Continue** button that starts a fresh background invocation from the saved state.
@@ -139,11 +149,12 @@ The proposal is stored **server-side** (`agent_proposals` table: id, job_id, age
 
 `POST /api/agent/proposals/:id/approve` sends **only the ID**. The function never accepts file contents from the browser at approval time, so nobody can swap the contents between review and commit. Then:
 
-1. `requireAdmin` (and require a fresh session or MFA, section 6).
-2. Load the proposal. Its status must be `pending`.
-3. **Re-validate** every file against the allow-list, size and secret rules. Rules may have changed since the proposal was made.
-4. Check for conflicts: for each file, compare its current blob SHA on `main` with the one stored at proposal time. If any differs, mark the proposal `stale` and ask the agent to redo it.
-5. Commit all files **atomically** with the Git Database API:
+1. `requireAdmin` (signed-in user with `role = 'admin'`. MFA is a future improvement, D5).
+2. **Deploy budget (D3):** refuse with a clear message if 10 production deploys have already been committed this calendar month.
+3. Load the proposal. Its status must be `pending`.
+4. **Re-validate** every file against the allow-list, size and secret rules. Rules may have changed since the proposal was made.
+5. Check for conflicts: for each file, compare its current blob SHA on `main` with the one stored at proposal time. If any differs, mark the proposal `stale` and ask the agent to redo it.
+6. Commit all files **atomically** with the Git Database API:
    ```
    GET   /repos/{o}/{r}/git/ref/heads/main                → parent commit sha
    GET   /repos/{o}/{r}/git/commits/{parent}              → base tree sha
@@ -152,10 +163,10 @@ The proposal is stored **server-side** (`agent_proposals` table: id, job_id, age
    PATCH /repos/{o}/{r}/git/refs/heads/main { sha: newCommit, force: false }   ← fails if main moved: retry from step 4
    ```
    For a **single** file you can instead use `PUT /repos/{o}/{r}/contents/{path}` with `message`, base64 `content`, and the current `sha` (the `sha` is **required when updating** an existing file).
-6. Commit message: `agent(<agentId>): <title>` plus a trailer such as `Approved-by: <admin email>` and `Proposal: <id>`.
-7. Save `commit_sha` and `status = 'committed'` and write an audit log row. Netlify's Git integration builds and deploys automatically. Show the deploy link and the "new version available" prompt (doc 04).
+7. Commit message: `agent(<agentId>): <title>` plus a trailer such as `Approved-by: <admin email>` and `Proposal: <id>`.
+8. Save `commit_sha` and `status = 'committed'` and write an audit log row. Netlify's Git integration builds and deploys automatically. Show the deploy link and the "new version available" prompt (doc 04).
 
-Safer option (recommended once the app has real users): commit to a branch `agent/<proposalId>`, then open a pull request. Netlify builds a **Deploy Preview**, and the admin merges after looking at it. The same code works with `heads/agent/<id>` instead of `heads/main`.
+**Decision D2: v1 commits straight to `main`.** Later option (see Future improvements in decisions.md): commit to a branch `agent/<proposalId>`, then open a pull request. Netlify builds a **Deploy Preview**, and the admin merges after looking at it. The same code works with `heads/agent/<id>` instead of `heads/main`.
 
 ## 6. Security design
 
@@ -168,15 +179,14 @@ Safer option (recommended once the app has real users): commit to a branch `agen
   const { data: p } = await supabaseAdmin.from('profiles').select('role').eq('id', user.id).single();
   if (p?.role !== 'admin') throw new Response('Forbidden', { status: 403 });
   ```
-- Require **MFA (TOTP)** for admins (Supabase Auth MFA). Check that the token's `aal` claim is `aal2` before chat, jobs and approvals.
-- Optional second factor of defense: an `AGENT_ADMIN_EMAILS` allow-list env var.
+- **No MFA in v1 (D5).** Future improvement: require Supabase Auth MFA (TOTP) and check that the token's `aal` claim is `aal2` before chat, jobs and approvals.
 - Tokens travel in the `Authorization` header, not cookies, so classic CSRF does not apply. Still, reject cross-origin requests by checking `Origin`.
 
 ### GitHub token
 - Create a **fine-grained personal access token** with: *Repository access* → **Only select repositories → `truesaco/WatchParty`**; *Permissions* → **Contents: Read and write** (Metadata: read is added automatically). **Nothing else.**
 - Do **not** grant **Workflows**. GitHub requires the Workflows permission to create or update files under `.github/workflows`, so this also stops an agent from adding a CI workflow that could exfiltrate secrets.
 - Set an **expiration** (for example 90 days) and a calendar reminder to rotate it.
-- Use **two tokens**: `GITHUB_TOKEN_READ` (Contents: read) for the job's `read_file`/`list_files`, and `GITHUB_TOKEN_WRITE` (Contents: read and write) **only** in `agent-approve`. A bug or prompt injection in the job loop then cannot write.
+- **One token only (D4):** `GITHUB_TOKEN`, read by `agent-approve` and nothing else. Agent jobs read the bundled snapshot instead of GitHub, so a bug or prompt injection in the job loop has no token to misuse.
 - If `main` has branch protection requiring PRs, the direct-commit flow fails. Use the branch + PR option in that case.
 
 ### Path allow-list (enforced at proposal **and** at approval)
@@ -202,7 +212,7 @@ Other content checks: at most 20 files per proposal and 200 KB per file; UTF-8 t
 The key idea is that **agents can never change the code that enforces these rules** (`netlify/**`), the agent definitions (`.claude/**`) or the build and deploy config.
 
 ### No secrets in the browser
-- `ANTHROPIC_API_KEY`, `GITHUB_TOKEN_*`, `SUPABASE_SERVICE_ROLE_KEY` and `INTERNAL_JOB_SECRET` exist only as Netlify environment variables scoped to **Functions** and marked secret.
+- `ANTHROPIC_API_KEY`, `GITHUB_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY` and `INTERNAL_JOB_SECRET` exist only as Netlify environment variables scoped to **Functions** and marked secret.
 - The browser receives agent names and personalities, streamed text, diffs and statuses. Never system prompts, tokens or raw API errors (log them server-side and return a generic message).
 - CI greps `dist/` for key patterns (doc 05 §4).
 
@@ -210,7 +220,7 @@ The key idea is that **agents can never change the code that enforces these rule
 - Per admin: for example **30 chat turns/hour**, **10 jobs/day**, **20 approvals/day**. Store counters in Supabase with an atomic RPC (`insert … on conflict do update set count = count + 1 returning count`). Blob writes are not atomic counters.
 - Per request: `max_tokens` caps, a history cap of 30 messages, at most 25 tool calls per job, and a 12-minute job cap.
 - Set a monthly **spend limit** on the Anthropic Console workspace used by this key.
-- Optionally add Netlify's function-level rate limiting (`export const config = { rateLimit: { windowLimit: 60, windowSize: 60, aggregateBy: ['ip', 'domain'] } }`) as an outer layer **(to verify availability on your Netlify plan)**.
+- Netlify **deploy budget**: at most 10 production deploys per month on the Free plan (D3). Every approval is a deploy, so the approve function enforces it.
 
 ### Prompt injection
 Agents read repository files, and later possibly user content such as venue names and specials. Treat everything an agent reads as **data**. The defenses are structural, not prompt-based: the read-only token in the loop, the allow-list re-checked at approval, a human reviewing every diff, no network tools besides GitHub reads, and no secrets in the agent's context.
@@ -253,9 +263,9 @@ create policy "admin read proposals" on public.agent_proposals  for select to au
 ## 8. Build checklist for the console
 
 - [ ] `scripts/build-agents.mjs` generates `generated/agents.json`, and the build fails if an agent's `model` is not in the allow-list.
-- [ ] `requireAdmin` + MFA check in every `/api/agent/*` function. Covered by a test: a non-admin gets 403.
+- [ ] `requireAdmin` in every `/api/agent/*` function (MFA later, D5). Covered by a test: a non-admin gets 403.
 - [ ] The chat stream works on iPhone Safari (SSE through `fetch` + `ReadableStream`).
 - [ ] Jobs: paused and continue path, idempotent restart.
-- [ ] Approve: stale detection, atomic multi-file commit, audit row, deploy link.
+- [ ] Approve: deploy-budget check, stale detection, atomic multi-file commit to `main`, audit row, deploy link.
 - [ ] Allow-list unit tests cover traversal (`../`, `%2e%2e`, absolute paths, `netlify/functions/agent-approve.mts`, `.github/workflows/x.yml`).
 - [ ] Secret scan of `dist/` in CI.

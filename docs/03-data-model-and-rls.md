@@ -97,6 +97,7 @@ create table public.venues (
   website         text,
   photo_url       text,
   sound_default   boolean not null default true,
+  is_demo         boolean not null default false,       -- D9: made-up demo venue, name ends with ' (Demo)'
   -- columns only an admin may change:
   status          text not null default 'pending' check (status in ('pending','approved','hidden')),
   is_featured     boolean not null default false,
@@ -267,6 +268,18 @@ $$;
 `security invoker` means RLS still applies to the caller. Supabase installs PostGIS in the `extensions` schema. Check the schema name in your project **(to verify)**. If the user denies location, call a variant without the distance filter, ordered by featured and then name.
 
 Turning an address into lat/lng (geocoding) is an open decision. For v1, owners can drop a pin on a map or paste coordinates. A geocoding API key can be added later behind a Netlify Function.
+
+## Demo venues (decision D9)
+
+Seed data for demos uses **made-up names labeled Demo**, never real businesses. Example (`supabase/seed.sql`, run as the service role):
+
+```sql
+insert into public.venues (owner_id, name, address, city, location, sound_default, status, is_demo)
+values ('<admin uuid>', 'La Cancha Social (Demo)', 'Demo address – Brickell area', 'Miami',
+        'SRID=4326;POINT(-80.1918 25.7617)', true, 'approved', true);
+```
+
+The UI shows a **Demo** badge when `is_demo` is true. Before public launch, run `update venues set status = 'hidden' where is_demo`.
 
 ## Directions links (no API key)
 

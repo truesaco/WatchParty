@@ -2,7 +2,7 @@
 
 All results below come from live calls made on **2026-12-12** with the free key `123` against `https://www.thesportsdb.com/api/v1/json/123/…`, spaced at least 2 seconds apart. Re-run them with [scripts/check-thesportsdb.sh](scripts/check-thesportsdb.sh).
 
-Official docs: https://www.thesportsdb.com/documentation. The free key is meant for testing and development and is limited to about **30 requests per minute**, with capped result counts. The v2 API and higher limits need a paid (premium) key. Check TheSportsDB's current terms before launch, because a production app with real users may need the premium key.
+Official docs: https://www.thesportsdb.com/documentation. The free key is meant for testing and development and is limited to about **30 requests per minute**, with capped result counts. The v2 API and higher limits need a paid (premium) key. **Decision D7:** v1 uses the free key. A paid key is a **production cost** to budget before public launch (see [decisions.md](decisions.md)).
 
 ## 1. Endpoint results on the free key (verified)
 
@@ -55,7 +55,7 @@ national teams:
 
 That is about 5×3 + 1 + ~8 + 7 ≈ **31 calls per full refresh**. Space them at least **2.1 s** apart, which takes about 65 s. That is too long for a scheduled function (30 s limit), so:
 
-- a **scheduled function** (`refresh-matches`, for example every 3 hours) only triggers
+- a **scheduled function** (`refresh-matches`, every **6 hours** to save Netlify Free credits, D3) only triggers
 - a **background function** (`refresh-matches-background`, 15 min limit). It makes the calls slowly, normalizes them and **upserts** them into the Supabase `matches` table.
 
 Notes and edge cases:
@@ -65,7 +65,7 @@ Notes and edge cases:
 - **Cup rounds.** For the UCL league phase, `intRound` is a plain matchday (round 7 = 18 games). Knockout rounds in TheSportsDB use special round numbers **(to verify)** when the stage starts in February. Always take the round number from `eventsnextleague` instead of guessing it.
 - **Rounds spread over several days.** EPL round 15 ran from 12 to 14 December. Fetching N and N+1 covers roughly 7–10 days ahead.
 - **Postponed games.** Keep `strPostponed` and `strStatus` (`NS` = not started, `FT`, `1H`, `2H`, …). Hide `FT` games from the "upcoming" list.
-- **Missing games.** The free key cannot list every friendly or qualifier. That is why admins (and later owners) can add a **manual match** (doc 03, `matches.source = 'manual'`).
+- **Missing games.** The free key cannot list every friendly or qualifier. That is why the admin can add a **manual match** (decision D8) (doc 03, `matches.source = 'manual'`).
 - **Off-season.** Liga 1 Peru and MLS run on calendar years, so `eventsnextleague` can return `null` for weeks. Handle `{"events": null}` everywhere.
 - **Rate-limit errors.** If the API returns HTTP 429 or non-JSON, back off (for example 60 s) and keep the previous data. Never delete rows because one refresh failed.
 
