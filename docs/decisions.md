@@ -44,7 +44,7 @@ Consequence: agent jobs do **not** call GitHub. To read the code, they use a sna
 The Agent Console requires a signed-in Supabase user with `role = 'admin'`. **MFA (TOTP, `aal2`) is a future improvement**, tracked in [Future improvements](#future-improvements).
 
 ## D6 — Keep the path allow-list and spend limits (2026-12-12)
-The allow-list and deny-list in doc 06 §6 stay as written. So do the per-admin quotas, the Anthropic Console monthly spend limit, the `max_tokens` and tool-call caps, and the Netlify deploy budget (D3).
+The allow-list and deny-list in doc 06 §6 stay as written, with the two extra deny entries from D19. So do the per-admin quotas, the Anthropic Console monthly spend limit, the `max_tokens` and tool-call caps, and the Netlify deploy budget (D3).
 
 ## D7 — TheSportsDB free key in v1 (2026-12-12)
 Use the free key `123` for this version. A **paid TheSportsDB key is a production cost** to budget before public launch (higher limits, v2 API, full result lists). It is listed in [Production costs](#production-costs).
@@ -111,6 +111,26 @@ v1 does not use PostGIS, location columns, distance sorting or the browser's geo
 - The app never asks for location. `Permissions-Policy` sets `geolocation=()`.
 - "Bars near me" with PostGIS and distance sorting is a [future improvement](#future-improvements).
 
+## D19 — Agents cannot edit the decision log or the docs scripts (2026-12-12)
+The Agent Console deny-list (doc 06 §6) adds `docs/decisions.md` and `docs/scripts/**`. Reason: `docs/**` is allow-listed, docs-only commits skip the build (so no tests or secret scan run on them), the decision log is binding, and people are told to run the scripts in `docs/scripts/`. Only a human changes these files, with the project lead's approval for `docs/decisions.md`.
+
+## D20 — v1 runs without the Claude key and the GitHub token (2026-12-12)
+To keep v1 free, production has **no `ANTHROPIC_API_KEY` and no `GITHUB_TOKEN`**. The Agent Console is built and tested (with mocks), but its chat, jobs and Approve are **off** until the keys are added.
+
+- The admin can still open `/admin/agents` and see the agent list (from `generated/agents.json`, no API call).
+- `agent-chat` and `agent-job-start` run `requireAdmin` first, then return `503 {"error":"agent_console_disabled"}` when `ANTHROPIC_API_KEY` is missing. They make no Claude call and use no quota.
+- `agent-approve` runs `requireAdmin` first, then returns the same 503 when `GITHUB_TOKEN` is missing, before the deploy-budget check or any GitHub call.
+- The agent-list response includes `features: { chat, approve }`, two booleans computed from whether each key is set (never the values). The UI shows "Chat is off: no Claude API key" and a disabled Approve button.
+- **To turn it on:** first set the monthly spend limit in the Anthropic Console (D6). Then add the keys in Netlify as secret values, Functions scope, **Production context only** (D21). Then redeploy, because new env values reach functions only on a new deploy. That redeploy counts against the D3 budget.
+
+## D21 — v1 security quick fixes (2026-12-12)
+From the security review of 2026-12-12. Each one is in the build checklist of the doc named.
+
+1. **Keys only in Production.** `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` (once added, D20) get a value only in the **Production** deploy context. Deploy Previews and branch deploys get none, so the console is off there. Previews use the staging Supabase project's keys and their own `INTERNAL_JOB_SECRET`. No secret ever gets the Builds scope. Doc 05 §4 and §7.
+2. **Venue websites must be `http(s)://`.** A database check rejects `javascript:` and every other scheme. The front end also renders a link only when the URL's protocol is `http:` or `https:`. Doc 03.
+3. **`/api/matches` ignores unknown query parameters.** It reads only `from`, `days` and `league`, falls back to the defaults on bad values, and sends `Netlify-Vary: query=from|days|league`, so extra parameters can't skip the CDN cache and spend function credits. Doc 05 §3.
+4. **Admins are made only in the SQL editor.** `admin_set_role` refuses to grant the `admin` role or change an existing admin's role, so a hijacked admin session can't add a lasting second admin or demote the real one. Doc 03.
+
 ---
 
 ## Future improvements
@@ -125,6 +145,6 @@ v1 does not use PostGIS, location columns, distance sorting or the browser's geo
 | Item | When | Notes |
 |---|---|---|
 | TheSportsDB paid key | before public launch | Free key `123` is for development (D7) |
-| Anthropic API usage | from day one | Capped by the Console spend limit (D6) |
+| Anthropic API usage | when the key is added (D20) | Capped by the Console spend limit (D6). v1 runs without it. |
 | Netlify paid plan | if 300 credits/month is not enough | Pausing the site is the failure mode on Free (D3) |
 | Supabase paid plan | when the free tier's limits or project pausing become a problem | Check Supabase's current Free-plan limits |

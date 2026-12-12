@@ -92,7 +92,7 @@ create table public.venues (
   address         text not null,
   city            text not null check (char_length(city) between 2 and 60),  -- the fan's filter (D18): Miami, Fort Lauderdale, Doral …
   phone           text,
-  website         text,
+  website         text check (website is null or website ~* '^https?://[^[:space:]<>"]+$'),  -- D21: no javascript: or other schemes
   photo_url       text,
   sound_default   boolean not null default true,
   is_demo         boolean not null default false,       -- D9: made-up demo venue, name ends with ' (Demo)'
@@ -231,13 +231,17 @@ create function public.admin_set_role(p_user uuid, p_role public.app_role)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  -- D21: admins are created and removed only in the SQL editor, never through this function
+  if p_role = 'admin' or exists (select 1 from public.profiles where id = p_user and role = 'admin') then
+    raise exception 'admin roles are changed only in the SQL editor' using errcode = '42501';
+  end if;
   update public.profiles set role = p_role where id = p_user;
 end $$;
 
 revoke execute on function public.admin_set_featured, public.admin_set_role from anon;
 ```
 
-Bootstrap the first admin once, by hand, in the Supabase SQL editor:
+Bootstrap the first admin once, by hand, in the Supabase SQL editor. This is also the **only** way to add or remove an admin later (D21):
 `update public.profiles set role = 'admin' where id = '<your auth user id>';`
 
 ### "Venues showing this match", filtered by city (D15, D18)

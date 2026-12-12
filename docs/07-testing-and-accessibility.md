@@ -35,9 +35,13 @@ set local role authenticated;
 select throws_ok($$ update venues set is_featured = true $$, '42501');
 select is((select count(*) from venues where owner_id <> '<owner-a-uuid>' and status <> 'approved'), 0::bigint);
 ```
+Also (D21): an owner setting `website = 'javascript:alert(1)'` fails with `23514` (check violation) and `https://example.com` succeeds; as admin, `admin_set_role(<user>, 'admin')` and changing an existing admin's role both fail with `42501`, while `admin_set_role(<user>, 'owner')` succeeds.
+
+**`/api/matches` (D21):** `?days=10&foo=1` returns the same body as `?days=10`; the response carries `Netlify-Vary: query=from|days|league`; `days=999` or `league=abc` fall back to the defaults.
 
 **Agent Console (doc 06):**
-- The allow-list rejects `../netlify.toml`, `netlify/functions/agent-approve.mts`, `.github/workflows/x.yml`, `/etc/passwd`, `src/../package.json`, and accepts `src/routes/matches.tsx`.
+- The allow-list rejects `../netlify.toml`, `netlify/functions/agent-approve.mts`, `.github/workflows/x.yml`, `/etc/passwd`, `src/../package.json`, `docs/decisions.md` and `docs/scripts/check-thesportsdb.sh` (D19), and accepts `src/routes/matches.tsx` and `docs/02-thesportsdb.md`.
+- With no `ANTHROPIC_API_KEY`, chat and job start return 503 `agent_console_disabled` and make no Claude call; with no `GITHUB_TOKEN`, Approve returns 503 and makes no GitHub call. A non-admin still gets 401/403 first (D20).
 - The secret scanner flags `sk-ant-…`, `github_pat_…`, a JWT and `VITE_SUPABASE_SERVICE_ROLE_KEY`.
 - Approve with a changed blob SHA → `stale`, and no GitHub write calls are made.
 - Approve sends only `proposalId`, and a body containing `files` is ignored.
@@ -103,4 +107,4 @@ In the development session, **before** pushing app changes to `main`:
 supabase start && supabase test db   (or plain Postgres + docs/scripts/)  → playwright (mobile projects, axe) against netlify dev → lighthouse (mobile)
 ```
 
-Agent Console commits get only the build gate. That is acceptable because agents cannot change `supabase/**`, `netlify/**`, `scripts/**` or dependencies (doc 06 §6). A GitHub Actions CI running all of this on every pull request is a future improvement.
+Agent Console commits get only the build gate. That is acceptable because agents cannot change `supabase/**`, `netlify/**`, `scripts/**`, `docs/scripts/**`, `docs/decisions.md` or dependencies (doc 06 §6, D19). A GitHub Actions CI running all of this on every pull request is a future improvement.

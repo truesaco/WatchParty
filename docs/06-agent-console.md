@@ -74,10 +74,10 @@ import { requireAdmin } from './_shared/auth';
 import { takeQuota } from './_shared/ratelimit';
 import { getAgent } from './_shared/agents';
 
-const client = new Anthropic();                 // reads ANTHROPIC_API_KEY from the function environment
-
 export default async (req: Request) => {
   const user = await requireAdmin(req);         // 401/403 if not a signed-in admin (section 6)
+  if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: 'agent_console_disabled' }, { status: 503 }); // D20
+  const client = new Anthropic();               // reads ANTHROPIC_API_KEY from the function environment
   await takeQuota(user.id, 'chat');             // 429 if over the limit
   const { agentId, messages } = await req.json();
   const agent = getAgent(agentId);              // 404 if unknown. Never trust a model or prompt sent by the client.
@@ -199,6 +199,7 @@ const DENY  = [
   'package.json', 'package-lock.json', 'pnpm-lock.yaml',   // no new dependencies (supply chain)
   'supabase/**',                           // schema and RLS changes go through a human
   'public/_headers', 'public/_redirects', 'scripts/**',
+  'docs/decisions.md', 'docs/scripts/**',  // D19: binding decisions and scripts people run; docs-only commits skip the build
 ];
 function checkPath(p: string) {
   if (!/^[\w\-./]+$/.test(p) || p.startsWith('/') || p.includes('..') || p.includes('//')) throw 'bad path';
@@ -213,8 +214,16 @@ The key idea is that **agents can never change the code that enforces these rule
 
 ### No secrets in the browser
 - `ANTHROPIC_API_KEY`, `GITHUB_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY` and `INTERNAL_JOB_SECRET` exist only as Netlify environment variables scoped to **Functions** and marked secret.
+- `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` are set in the **Production** context only (D21). Deploy Previews and branch deploys don't have them, so the console is off there. In v1 they aren't set at all (D20).
 - The browser receives agent names and personalities, streamed text, diffs and statuses. Never system prompts, tokens or raw API errors (log them server-side and return a generic message).
 - CI greps `dist/` for key patterns (doc 05 §4).
+
+### v1: chat, jobs and Approve are off until the keys are added (D20)
+v1 ships with no `ANTHROPIC_API_KEY` and no `GITHUB_TOKEN`. Every agent function still runs `requireAdmin` first, so strangers get 401/403 as usual. Then:
+- `agent-chat` and `agent-job-start` return `503 {"error":"agent_console_disabled"}` when `ANTHROPIC_API_KEY` is missing, before quotas or any Claude call. Create the Anthropic client inside the handler after this check, not at module load.
+- `agent-approve` returns the same 503 when `GITHUB_TOKEN` is missing, before the deploy-budget check or any GitHub call.
+- The agent-list response includes `features: { chat: Boolean(ANTHROPIC_API_KEY), approve: Boolean(GITHUB_TOKEN) }`. Booleans only, never the values. The UI shows the agent list, a "Chat is off: no Claude API key" note, and a disabled Approve button.
+- To turn it on, see D20: spend limit first, then the keys in Production only, then one redeploy.
 
 ### Rate limits and cost controls
 - Per admin: for example **30 chat turns/hour**, **10 jobs/day**, **20 approvals/day**. Store counters in Supabase with an atomic RPC (`insert … on conflict do update set count = count + 1 returning count`). Blob writes are not atomic counters.
@@ -334,5 +343,7 @@ revoke execute on function public.admin_set_credits_over_80 from public, anon;
 - [ ] Jobs: paused and continue path, idempotent restart.
 - [ ] Approve: deploy-budget check (stops at 8 deploys, D16), stale detection, atomic multi-file commit to `main`, audit row, deploy link.
 - [ ] `deploy-succeeded` writes one `deploy_log` row per production deploy and ignores other contexts and repeated deploy IDs.
-- [ ] Allow-list unit tests cover traversal (`../`, `%2e%2e`, absolute paths, `netlify/functions/agent-approve.mts`, `.github/workflows/x.yml`).
+- [ ] Console off without keys (D20): chat and jobs return 503 with no Claude call when `ANTHROPIC_API_KEY` is missing; Approve returns 503 with no GitHub call when `GITHUB_TOKEN` is missing; the agent list still loads and shows `features`.
+- [ ] `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` set in the Production context only when they're added (D21).
+- [ ] Allow-list unit tests cover traversal (`../`, `%2e%2e`, absolute paths, `netlify/functions/agent-approve.mts`, `.github/workflows/x.yml`) and the D19 entries (`docs/decisions.md`, `docs/scripts/check-thesportsdb.sh`).
 - [ ] Secret scan of `dist/` inside `npm run build`, so a hit fails the Netlify build (no GitHub Actions CI in v1, D17).

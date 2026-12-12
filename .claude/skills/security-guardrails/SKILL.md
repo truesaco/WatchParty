@@ -21,7 +21,8 @@ One fine-grained PAT: only `truesaco/WatchParty`, **Contents: read and write** (
 ALLOW: src/**, public/**, docs/**, tests/**, index.html
 DENY : .github/**, .claude/**, .env*, **/*.pem, **/*.key, netlify.toml, netlify/**,
        package.json, package-lock.json, pnpm-lock.yaml, supabase/**,
-       public/_headers, public/_redirects, scripts/**
+       public/_headers, public/_redirects, scripts/**,
+       docs/decisions.md, docs/scripts/**          (D19)
 ```
 Reject absolute paths, `..`, `//`, backslashes and characters outside `[\w\-./]`, and normalize with `path.posix`. Limits: ≤ 20 files, ≤ 200 KB each, UTF-8 text. **Agents can never change the code that enforces these rules.**
 

@@ -38,7 +38,7 @@ Cache-Control: public, max-age=60
 `[build] command = "npm run build"` (tests run first, so a failure means no deploy), `publish = "dist"`, the `ignore` rule above, `[functions] included_files` = `generated/agents.json` + the allow-listed source snapshot (D4), redirects (`/api/*`, SPA fallback), and headers (CSP etc. from `security-guardrails`, `sw.js` no-cache, `/assets/*` immutable).
 
 ## Environment variables
-Mark secrets as **secret** and give them the **Functions** scope: `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `GITHUB_TOKEN` (agent-approve only), `INTERNAL_JOB_SECRET`. Public values only (`PUBLIC_SUPABASE_URL`, publishable key) may carry the bundler's public prefix. Deploy Previews point at a staging Supabase project.
+Mark secrets as **secret** and give them the **Functions** scope: `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `GITHUB_TOKEN` (agent-approve only), `INTERNAL_JOB_SECRET`. Public values only (`PUBLIC_SUPABASE_URL`, publishable key) may carry the bundler's public prefix. Deploy Previews point at a staging Supabase project. `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` get a value in the **Production** context only, and in v1 they aren't set at all (D20, D21). No secret gets the Builds scope. `/api/matches` sends `Netlify-Vary: query=from|days|league` and ignores other parameters (D21).
 
 ## Rollback
 A failing build never replaces the live deploy. To roll back, publish the previous deploy in the Netlify UI. Netlify's credits page: "Failed deploys and rolling back a production deploy to a previous production deploy does not consume credits" (see `knowledge/netlify-engineer/docs/02-credits-and-free-plan.md`), so a rollback does not use the D3 deploy budget.

@@ -93,8 +93,8 @@ Why this split:
 
 **Match feed (server → DB → CDN → phone)**
 1. Every 6 h (decision D3) the scheduled function `refresh-matches` (30 s limit) calls `refresh-matches-background` and returns.
-2. The background function makes about 31 paced TheSportsDB calls (doc 02 §2), saves raw JSON to Blobs and upserts normalized rows into `matches` with the service-role key.
-3. `GET /api/matches?from=now&days=10&league=…` reads Supabase and responds with `Netlify-CDN-Cache-Control: public, durable, max-age=300, stale-while-revalidate=3600`.
+2. The background function makes about 36 paced TheSportsDB calls (doc 02 §2), saves raw JSON to Blobs and upserts normalized rows into `matches` with the service-role key.
+3. `GET /api/matches?from=now&days=10&league=…` reads Supabase and responds with `Netlify-CDN-Cache-Control: public, durable, max-age=300, stale-while-revalidate=3600` and `Netlify-Vary: query=from|days|league`. **It reads only those three parameters and ignores all others (D21)**: `from` must be `now` (anything else → `now`), `days` an integer 1–14 (else 10), `league` one of the configured league IDs (else all). Because the cache key uses only those three, a stranger adding random parameters gets the cached answer and doesn't run the function.
 4. The phone's service worker caches it stale-while-revalidate. The UI groups it by Eastern-time day.
 
 **Fan picks a match**
@@ -120,10 +120,12 @@ Set in Netlify → Site configuration → Environment variables. Mark secrets as
 | `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | browser | no | Anon / publishable key. RLS protects the data. |
 | `SUPABASE_SERVICE_ROLE_KEY` | functions | **yes** | Bypasses RLS. Used only by functions: `refresh-matches-background`, `deploy-succeeded`, `requireAdmin` (role lookup), the rate-limit counters and the agent functions. Never in the browser. |
 | `TSDB_KEY` | functions | no | `123` for now. A premium key later. |
-| `ANTHROPIC_API_KEY` | agent functions | **yes** | doc 06 |
-| `GITHUB_TOKEN` | agent-approve **only** | **yes** | One fine-grained PAT: this repo only, Contents read/write (D4) |
+| `ANTHROPIC_API_KEY` | `agent-chat`, `agent-job-background` | **yes** | **Not set in v1 (D20).** When added: Production context only (D21). doc 06 |
+| `GITHUB_TOKEN` | agent-approve **only** | **yes** | One fine-grained PAT: this repo only, Contents read/write (D4). **Not set in v1 (D20).** When added: Production context only (D21). |
 | `GITHUB_REPO` | agent functions | no | `truesaco/WatchParty` |
 | `INTERNAL_JOB_SECRET` | `refresh-matches`, `agent-job-start` and their background functions | **yes** | Shared secret on the internal call that starts a background function |
+
+**Deploy contexts (D21):** `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` have a value only in **Production**. Deploy Previews and branch deploys get no value, so the Agent Console is off there and code on a branch can't spend Claude credits or push to `main`. `SUPABASE_SERVICE_ROLE_KEY` and the public Supabase values use the **staging** project's values outside Production. `INTERNAL_JOB_SECRET` has a different value in each context. No secret gets the Builds scope. (To verify: Netlify's setting for Deploy Previews of pull requests from forks; keep fork previews off or without secrets.)
 
 **Rule:** a variable whose name carries the bundler's public prefix (`VITE_`, `PUBLIC_`, `NEXT_PUBLIC_` …) is compiled into JavaScript that anyone can read. Secrets must never carry one. `npm run build` runs a secret scan that fails the build if `dist/` contains `sk-ant-`, `github_pat_`, `ghp_` or the service-role JWT.
 
@@ -157,6 +159,6 @@ Background functions return `202` immediately and **cannot return a body**. The 
 
 ## 7. Environments
 
-- **Deploy Previews** for every PR (Netlify default) should point at a **separate Supabase project** (staging), so test data never touches production. Netlify supports different variable values per deploy context.
+- **Deploy Previews** for every PR (Netlify default) should point at a **separate Supabase project** (staging), so test data never touches production. Netlify supports different variable values per deploy context. Previews and branch deploys never get `ANTHROPIC_API_KEY` or `GITHUB_TOKEN` (§4, D21).
 - `main` = production. Agent-approved commits land on `main` (doc 06), so the tests inside `npm run build` gate every deploy (D17). A failing build does not replace the live site.
 - Local development and the development session's test runs (D17): `netlify dev` (runs functions and redirects) plus `supabase start` (local Postgres and Auth in Docker), or plain Postgres with `docs/scripts/`. There is no GitHub Actions CI in v1.

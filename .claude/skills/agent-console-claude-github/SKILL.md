@@ -28,9 +28,12 @@ description: How WatchParty's in-app Agent Console works. Agent list from .claud
 - `propose_change({title, rationale, files:[{path, action, content}]})`: validates against the allow-list and stores an `agent_proposals` row with `base_sha = COMMIT_REF` and a server-computed diff. **Never commits.**
 - Limits: 25 tool calls, 12 min, about 16k `max_tokens` per turn. Pause and continue with state in Blobs. The handler is idempotent.
 
+## v1: off until the keys are added (D20)
+Production has no `ANTHROPIC_API_KEY` and no `GITHUB_TOKEN` in v1. After `requireAdmin`, chat and job start return `503 agent_console_disabled` without the Claude key, and Approve returns it without the GitHub token. The agent list still loads and reports `features: { chat, approve }` as booleans. When added, both keys go in the Production context only (D21).
+
 ## Approve (`POST /api/agent/proposals/:id/approve`, body has **only the ID**)
 1. `requireAdmin` (role admin. No MFA in v1, D5).
-2. **Deploy budget (D3):** refuse if 10 production deploys have been committed this month.
+2. **Deploy budget (D3, D16):** refuse at **8 or more** production deploys this month (`deploys_this_month()` counts every production deploy, human pushes too), or when the month's `credits_over_80` flag is set. The last 2 deploys are kept for human fixes.
 3. Re-validate the paths and content (`security-guardrails`).
 4. Stale check: the current blob SHA on `main` must equal the SHA in the snapshot for every file, else `stale`.
 5. Atomic commit: get the ref → get the commit (tree) → `POST git/trees` (base_tree, inline content, `sha: null` deletes) → `POST git/commits` → `PATCH git/refs/heads/main` (`force: false`). One file may use `PUT contents/{path}` with `sha`.
