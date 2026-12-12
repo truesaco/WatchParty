@@ -18,9 +18,9 @@ Retrieved: 2026-12-12
 | Strategy | MDN guidance | WatchParty use |
 |---|---|---|
 | Cache first (precache) | "resources that the PWA is certain to need, that will not change for this version of the app" | app shell: `/`, JS/CSS bundles, icons |
-| Cache first with refresh (stale-while-revalidate) | "when responsiveness is important, and freshness is somewhat important but not essential" | team badges, league logos |
-| Network first | "important to get the most fresh response possible, but for which a cached resource is better than nothing" | `/api/matches`, venues list (show "offline — last updated …") |
-| Network only | "no response is better than a possibly-outdated response" | auth, owner edits, `/api/agent-*`, admin RPCs |
+| Cache first with refresh (stale-while-revalidate) | "when responsiveness is important, and freshness is somewhat important but not essential" | `GET /api/matches*` (about 1 day). Team badges use cache-first with a 30-day expiry (docs/04 §4). |
+| Network first | "important to get the most fresh response possible, but for which a cached resource is better than nothing" | Not used in WatchParty. `/api/matches` is stale-while-revalidate and venues are network-only (docs/04 §4, D15). |
+| Network only | "no response is better than a possibly-outdated response" | all Supabase calls, including `rpc('venues_for_match')` (D15), auth, owner edits, `/api/agent/*`, admin RPCs |
 
 - Cache-first entries are "never refreshed until a new version of the service worker is installed" — version the cache name and delete old caches on `activate`.
 - Only cache `response.ok` responses; never cache responses that carry user-specific data for another user.

@@ -141,6 +141,10 @@ Set in Netlify → Site configuration → Environment variables. Mark secrets as
     Permissions-Policy = "geolocation=(), camera=(), microphone=()"   # no location in v1 (D18)
 ```
 
+There is deliberately no `manifest-src` or `worker-src`: both fall back to `default-src 'self'`, which allows our same-origin `/manifest.webmanifest` and `/sw.js`. **Don't tighten `default-src`** (for example to `'none'`) without adding `manifest-src 'self'; worker-src 'self'`, or installs and offline mode break. Keep the service worker an external file, never inline. (The CSP fallback rule is from the CSP spec; confirm in DevTools that no violations appear.)
+
+The same `netlify.toml` also carries the PWA header blocks from doc 04 §4: `/sw.js` with `Cache-Control: no-cache`, the manifest's `Content-Type: application/manifest+json`, and `/assets/*` as immutable. Keep all header blocks together in that one file.
+
 The browser never talks to `api.anthropic.com`, `api.github.com` or the TheSportsDB API, so none of them appears in `connect-src`. That is a cheap guard against mistakes. (Team badge **images** load from TheSportsDB's image CDN `r2.thesportsdb.com`, which `img-src` allows. The "never call TheSportsDB from the browser" rule is about the API.) Supabase Realtime is not used in v1, so no `wss://` source is needed.
 
 ## 6. Function time limits and how each workload fits

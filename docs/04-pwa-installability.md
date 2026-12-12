@@ -13,7 +13,7 @@ To be installable on Chromium browsers (Chrome, Edge, Samsung Internet on Androi
    - `start_url`
    - `display` (or `display_override`) set to `standalone`, `fullscreen` or `minimal-ui`
    - `prefer_related_applications` not set to `true`
-3. Register a **service worker**. A `fetch` handler is the safe choice, even though Chrome's rules have relaxed over time.
+A **service worker is not required to install** (MDN; see `knowledge/pwa-engineer/docs/01-installability.md`). WatchParty registers one anyway because offline use needs it (§4). Give it a `fetch` handler (Workbox does), which is also the safe choice for older Chrome versions that did require one.
 
 ## 2. Manifest for WatchParty
 
@@ -24,7 +24,7 @@ To be installable on Chromium browsers (Chrome, Edge, Samsung Internet on Androi
   "id": "/",
   "name": "WatchParty – Soccer bars in South Florida",
   "short_name": "WatchParty",
-  "description": "Find bars and restaurants near you showing the match, with sound on or off and specials.",
+  "description": "Find bars and restaurants in South Florida showing the match, with sound on or off and specials.",
   "lang": "en-US",
   "start_url": "/?source=pwa",
   "scope": "/",
@@ -61,6 +61,8 @@ In `index.html`:
 <meta name="apple-mobile-web-app-title" content="WatchParty">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 ```
+
+**To verify on a real iPhone:** iOS 26 behaviour (our knowledge folder documents nothing specific about it) and whether the legacy `apple-mobile-web-app-capable` meta tag is still needed alongside `display: standalone` in the manifest. Record the result here.
 
 With `viewport-fit=cover`, pad the header and bottom bar with `env(safe-area-inset-top/bottom)` so content clears the iPhone notch and home indicator.
 
@@ -103,7 +105,7 @@ Use **Workbox** (through `vite-plugin-pwa` if the front end uses Vite) rather th
 
 Update flow: register with `registerType: 'prompt'`. When a new service worker is waiting, show "New version available – Reload". This matters because Agent Console approvals redeploy the site often (doc 06).
 
-Netlify headers (`netlify.toml`):
+Netlify headers (`netlify.toml`). These sit in the same file as the security headers in doc 05 §5:
 
 ```toml
 [[headers]]
@@ -146,4 +148,4 @@ Recommendation: ship the PWA and measure installs. If store presence is needed l
 - [ ] The service worker is registered and controls the page after reload. The site works offline for `/` and the match list.
 - [ ] HTTPS only. `sw.js` is served with `no-cache`.
 - [ ] Installed on a real **iPhone** (Safari → Share → Add to Home Screen) and a real **Android** phone: opens standalone, status bar and safe areas look right, sign-in persists after relaunch.
-- [ ] Lighthouse: performance and accessibility ≥ 90 on a mobile profile. Recent Lighthouse versions removed the separate "PWA" category, so check installability in DevTools and with the Playwright test in doc 07.
+- [ ] Lighthouse: performance and accessibility ≥ 90 on a mobile profile. Check installability in DevTools (Application → Manifest) and with the Playwright test in doc 07. (To verify: whether the Lighthouse version you run still has a separate "PWA" category. Nothing in our knowledge folder confirms it was removed.)

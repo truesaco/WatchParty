@@ -1,22 +1,23 @@
 // Example 1: WatchParty manifest + a checker for the MDN/web.dev install criteria.
+// The manifest must match docs/04-pwa-installability.md §2, which is authoritative.
 // Run: node knowledge/pwa-engineer/examples/01-validate-manifest.mjs
 import assert from 'node:assert/strict';
 
 export const manifest = {
   id: '/',
-  name: 'WatchParty — Soccer bars near you',
+  name: 'WatchParty – Soccer bars in South Florida',
   short_name: 'WatchParty',
   description: 'Find South Florida bars showing the match.',
   start_url: '/?source=pwa',
   scope: '/',
   display: 'standalone',
-  background_color: '#0b0d12',
-  theme_color: '#0b0d12',
+  background_color: '#0B1F14',
+  theme_color: '#0B1F14',
   lang: 'en-US',
   icons: [
     { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
     { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-    { src: '/icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ],
 };
 
