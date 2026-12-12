@@ -13,9 +13,9 @@ These documents are the shared context for the team of expert agents that will b
 | 5 | [05-architecture.md](05-architecture.md) | Static Netlify site + Netlify Functions + Supabase: layout, data flow, env vars |
 | 6 | [06-agent-console.md](06-agent-console.md) | The in-app Agent Console: listing agents, chatting through the Claude API, the approve-to-commit flow, security, long jobs |
 | 7 | [07-testing-and-accessibility.md](07-testing-and-accessibility.md) | Test strategy (unit, RLS, end-to-end, PWA) and accessibility (WCAG 2.2 AA) |
-| — | [decisions.md](decisions.md) | **Decision log (D1–D12): overrides older text in every other doc.** Netlify Free credit budget, one GitHub token, no MFA in v1, demo venues |
+| — | [decisions.md](decisions.md) | **Decision log (D1–D14): overrides older text in every other doc.** Netlify Free credit budget, one GitHub token, no MFA in v1, demo venues |
 | — | [expert-roster.md](expert-roster.md) | The 14 expert agents that design, build, test, deploy and run the app, and the skills they share |
-- [agent-brains.md](agent-brains.md): each agent's model, first name and personality (D14).
+| — | [agent-brains.md](agent-brains.md) | Each agent's model, first name, personality and knowledge folder (D14) |
 
 Team files (built from [expert-roster.md](expert-roster.md)): 14 subagents in `.claude/agents/`, 12 shared skills in `.claude/skills/`, and the team guide in [`CLAUDE.md`](../CLAUDE.md). Start a team session with `claude --agent orchestrator`.
 
@@ -25,7 +25,7 @@ Supporting files:
 
 ## Key decisions at a glance
 
-The binding list is [decisions.md](decisions.md). In short: Approve commits straight to `main`; Netlify **Free** plan with a 10-deploys-per-month budget; one fine-grained GitHub token used only on Approve; no MFA in v1; TheSportsDB free key (a paid key is a production cost); manual add-a-match for the admin; demo venues labeled Demo.
+The binding list is [decisions.md](decisions.md). In short: Approve commits straight to `main`; Netlify **Free** plan with a 10-deploys-per-month budget; one fine-grained GitHub token used only on Approve; no MFA in v1; TheSportsDB free key (a paid key is a production cost); manual add-a-match for the admin; demo venues labeled Demo; public data read straight from Supabase or cached responses, not a function per request (D13); agent models by job (D14).
 
 
 1. **The match feed is built server-side, on a schedule.** The free TheSportsDB key returns only **1** event from "next events by league" and only **3** from "events by day". It returns the **whole round** from `eventsround.php`. A scheduled function finds each league's current round, then fetches that round and the next one into Supabase. The browser never calls TheSportsDB directly.
