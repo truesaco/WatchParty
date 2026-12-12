@@ -20,11 +20,11 @@ Base: `https://www.thesportsdb.com/api/v1/json/123/` (free key, D7). About 30 re
 | `lookuptv.php` | 1–2 non-US rows: don't use |
 | v2 API | 400 without a paid key |
 
-IDs: EPL 4328 · La Liga 4335 · UCL 4480 · MLS 4346 · Liga 1 Peru 4688 (season `2026`) · Friendlies 4562 · World Cup 4429 · Copa América 4499 · WCQ CONMEBOL 5515. Teams: Peru 136162 · Inter Miami 137699 · Arsenal 133604.
+IDs: EPL 4328 · La Liga 4335 · UCL 4480 · MLS 4346 (season `2026-2027`) · Liga 1 Peru 4688 (season `2026`) · Friendlies 4562 (season `2026`) · World Cup 4429 · Copa América 4499 · WCQ CONMEBOL 5515. Teams: Peru 136162 · Inter Miami 137699 · Arsenal 133604.
 
 ## Refresh strategy (every 6 h, D3)
 1. Scheduled function `refresh-matches` (30 s limit) only triggers `refresh-matches-background` (15 min).
-2. For each league: `eventsnextleague` gives round N and the season, then fetch `eventsround` N and N+1.
+2. For each league (EPL, La Liga, UCL, MLS, Liga 1 **and Friendlies 4562**, so Peru's friendlies show up): `eventsnextleague` gives round N and the season, then fetch `eventsround` N and N+1. **Pass the `strSeason` it returned; never hard-code a season** (MLS is `2026-2027`).
 3. **If `intRound` is 0 or missing** (MLS playoffs, Liga 1 finals, friendlies; verified): fetch `eventsday` for each of the next 7 Eastern dates (3 max each), plus `eventsnext` for the key teams.
 4. Wait **≥ 2.1 s between calls**. On a 429 or non-JSON response, back off and **keep the old rows**. Never delete matches because a refresh failed.
 5. Save raw JSON to Netlify Blobs (`tsdb` store). Upsert normalized rows into `public.matches` (service role), `onConflict: 'id'`.

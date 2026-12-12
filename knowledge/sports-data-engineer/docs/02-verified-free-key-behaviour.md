@@ -13,14 +13,16 @@ Prefer this file over the documentation page when they disagree: it is what the 
 | Spanish La Liga | 4335 | `2026-2027` |
 | UEFA Champions League | 4480 | `2026-2027` |
 | UEFA Europa League | 4481 | `2026-2027` |
-| American Major League Soccer | 4346 | `2026` |
+| American Major League Soccer | 4346 | `2026-2027` (live, 2026-12-12) |
 | Peruvian Primera División (Liga 1) | 4688 | `2026` |
-| International Friendlies | 4562 | — |
+| International Friendlies | 4562 | `2026` (live, 2026-12-12) |
 | FIFA World Cup | 4429 | — |
 | Copa América | 4499 | — |
 | WC Qualifying CONMEBOL | 5515 | — |
 
 Teams: Arsenal 133604, Inter Miami 137699, Peru 136162.
+
+**Never hard-code a season string.** The table is for reference only and the formats differ (MLS is `2026-2027`, not the calendar year). The refresh takes `strSeason` from the `eventsnextleague` response of the same league and passes it to `eventsround`. Round-0 fetches (`eventsday`) need no season.
 
 ## Caps observed
 
@@ -35,7 +37,9 @@ Teams: Arsenal 133604, Inter Miami 137699, Peru 136162.
 ## Rounds
 
 - `intRound` from `eventsnextleague` gives the current round N; fetch rounds N and N+1 with `eventsround`.
-- `intRound = "0"` for MLS playoffs, Liga 1 finals and friendlies. Then `eventsround` is not useful; fall back to `eventsday` for each of the next 7 Eastern dates (with `l=`) plus `eventsnext` for tracked teams.
+- `intRound = "0"` for MLS playoffs, Liga 1 finals and friendlies. Then `eventsround` is not useful; fall back to `eventsday` for each of the next 7 Eastern dates (with `l=`) plus `eventsnext` for tracked teams. (`eventsround` with `r=0` does answer, e.g. 6 MLS rows on 2026-12-12, but it mixes played and upcoming games; use it only as a bonus source.)
+- Friendlies (4562) is in the league loop for this reason: on 2026-12-12 `eventsnext` for Peru (136162) returned `null` and Peru's last match (vs Panama, 2026-12-09) was a friendly. A future Peru friendly shows up through `eventsday&l=4562` before it shows up anywhere else.
+- Off-season: on 2026-12-12 MLS `eventsnextleague` returned a round-0 playoff match, not `null`. CONMEBOL WC Qualifying (5515) and Peru `eventsnext` did return `null`.
 
 ## Response headers and caching
 

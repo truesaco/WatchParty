@@ -22,7 +22,7 @@ export function makeScheduled({ env, fetch }) {
 export function makeBackground({ env, refresh }) {
   return async (req) => {
     if (req.headers.get('x-internal-secret') !== env.INTERNAL_JOB_SECRET) return new Response('Forbidden', { status: 403 });
-    await refresh();                                                       // ~31 calls x 2.1 s, upsert into Supabase
+    await refresh();                                                       // ~36 calls x 2.1 s, upsert into Supabase
   };
 }
 

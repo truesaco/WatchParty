@@ -41,24 +41,29 @@ Teams: Arsenal `133604`, Inter Miami `137699`, Peru `136162`. Find others with `
 The free key returns full **rounds** but only one "next" event. So:
 
 ```
-for each league in [4328, 4335, 4480, 4346, 4688]:
+for each league in [4328, 4335, 4480, 4346, 4688, 4562]:   # 4562 = International Friendlies
     next = eventsnextleague(league)                 # 1 call → gives intRound N and strSeason
     if next is null: continue                        # off-season
-    round N   = eventsround(league, N, season)       # 1 call → all games in the current round
-    round N+1 = eventsround(league, N+1, season)     # 1 call → next round (next weekend)
+    season = next.strSeason                          # never hard-code the season string
+    if N > 0:
+        round N   = eventsround(league, N, season)   # 1 call → all games in the current round
+        round N+1 = eventsround(league, N+1, season) # 1 call → next round (next weekend)
+    else:                                            # intRound = 0: MLS playoffs, Liga 1 finals, friendlies
+        eventsday(date, l=league) for the next 7 Eastern dates   # 3 events max each
 national teams:
-    eventsnextleague(4562)                           # friendlies: 1 event
     for team in tracked_national_teams (Peru, USA, Mexico, Colombia, Argentina, Brazil, Venezuela, …):
         eventsnext(team)                             # 1 event each, may be null
-    plus eventsday(date, l=4562) for the next 7 dates (3 events max each)
 ```
 
-That is about 5×3 + 1 + ~8 + 7 ≈ **31 calls per full refresh**. Space them at least **2.1 s** apart, which takes about 65 s. That is too long for a scheduled function (30 s limit), so:
+That is about 6 + 4×2 + 2×7 (two round-0 leagues, e.g. MLS playoffs and friendlies) + ~8 ≈ **36 calls per full refresh** at most. Space them at least **2.1 s** apart, which takes about 76 s. That is too long for a scheduled function (30 s limit), so:
 
 - a **scheduled function** (`refresh-matches`, every **6 hours** to save Netlify Free credits, D3) only triggers
 - a **background function** (`refresh-matches-background`, 15 min limit). It makes the calls slowly, normalizes them and **upserts** them into the Supabase `matches` table.
 
 Notes and edge cases:
+
+- **Season string: read it, don't build it.** Always pass the `strSeason` that `eventsnextleague` returned for the same league. Formats differ by league and can change: on 2026-12-12 MLS returned `2026-2027`, not the calendar year, while Friendlies and Liga 1 use `2026`. A hard-coded season makes `eventsround` return `null` silently.
+- **Peru and other national teams come mainly through Friendlies (4562).** On 2026-12-12 `eventsnext.php?id=136162` (Peru) returned `null`, and Peru's last match (vs Panama, 2026-12-09) was a friendly. Friendlies is therefore in the league loop with the round-0 fallback, so a scheduled Peru friendly appears through `eventsday&l=4562`. Limit: `eventsday` returns 3 events per day, and international windows have many friendlies on one day, so a Peru match can still be missed. `eventsnext` for tracked teams and the admin's manual match (D8) cover that gap.
 
 - **`intRound = 0` (verified for MLS, Liga 1 and friendlies on 2026-12-12).** Playoffs, finals and friendlies have no round number, so `eventsround` cannot be used. Fallback: call `eventsday.php?d=…&l={league}` for each of the next 7 Eastern dates (returns 3 events max per day, usually enough for playoffs), plus `eventsnext.php` for key teams (for example Inter Miami `137699`). Budget about 7 extra calls per round-less league, and refresh those leagues less often.
 
@@ -66,7 +71,7 @@ Notes and edge cases:
 - **Rounds spread over several days.** EPL round 15 ran from 12 to 14 December. Fetching N and N+1 covers roughly 7–10 days ahead.
 - **Postponed games.** Keep `strPostponed` and `strStatus` (`NS` = not started, `FT`, `1H`, `2H`, …). Hide `FT` games from the "upcoming" list.
 - **Missing games.** The free key cannot list every friendly or qualifier. That is why the admin can add a **manual match** (decision D8) (doc 03, `matches.source = 'manual'`).
-- **Off-season.** Liga 1 Peru and MLS run on calendar years, so `eventsnextleague` can return `null` for weeks. Handle `{"events": null}` everywhere.
+- **Off-season.** Any league can return `{"events": null}` between seasons (verified on 2026-12-12 for WC Qualifying CONMEBOL `5515` and Peru's `eventsnext`). Liga 1 Peru runs on the calendar year. MLS does not simply go quiet in December: on 2026-12-12 `eventsnextleague` returned a round-0 playoff match (New England vs Charlotte) with season `2026-2027`, so MLS goes through the round-0 fallback, not the null case. Handle `{"events": null}` everywhere and keep the old rows.
 - **Rate-limit errors.** If the API returns HTTP 429 or non-JSON, back off (for example 60 s) and keep the previous data. Never delete rows because one refresh failed.
 
 ## 3. Event fields to keep

@@ -41,7 +41,7 @@ const fake = {
   fetchJson: async (url) => {
     calls.push({ url: url.replace(BASE, ''), at: clock });
     if (url.includes('eventsnextleague.php?id=4328')) return { events: [{ intRound: '15', strSeason: '2026-2027' }] };
-    if (url.includes('eventsnextleague.php?id=4346')) return { events: [{ intRound: '0', strSeason: '2026' }] };
+    if (url.includes('eventsnextleague.php?id=4346')) return { events: [{ intRound: '0', strSeason: '2026-2027' }] };
     if (url.includes('eventsround')) return { events: [{ idEvent: url }] };
     if (url.includes('eventsday')) return { events: null };
     return null;

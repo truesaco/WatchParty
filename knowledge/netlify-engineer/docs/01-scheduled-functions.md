@@ -35,4 +35,4 @@ Or in `netlify.toml`:
 - "You can't invoke scheduled functions directly with a URL."
 - No response streaming; no Split Testing.
 
-WatchParty: `refresh-matches` with `schedule: "0 */6 * * *"` (every 6 h, D3) only POSTs to `/.netlify/functions/refresh-matches-background` with `INTERNAL_JOB_SECRET` and returns. The ~31 paced TheSportsDB calls (≈ 65 s) run in the background function.
+WatchParty: `refresh-matches` with `schedule: "0 */6 * * *"` (every 6 h, D3) only POSTs to `/.netlify/functions/refresh-matches-background` with `INTERNAL_JOB_SECRET` and returns. The ~36 paced TheSportsDB calls (≈ 76 s) run in the background function.

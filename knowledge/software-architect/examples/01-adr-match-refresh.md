@@ -2,7 +2,7 @@
 
 ## Context and Problem Statement
 
-Matches for the competitions in scope must be refreshed every 6 hours from TheSportsDB (D3; free key, ≥ 2.1 s between calls, D7). A full refresh takes about 31 calls, roughly 65 s (doc 02 §2). Netlify scheduled functions stop at 30 s. Where should the paced fetch run, without adding a server (D1)?
+Matches for the competitions in scope must be refreshed every 6 hours from TheSportsDB (D3; free key, ≥ 2.1 s between calls, D7). A full refresh takes about 36 calls, roughly 76 s (doc 02 §2). Netlify scheduled functions stop at 30 s. Where should the paced fetch run, without adding a server (D1)?
 
 ## Considered Options
 
