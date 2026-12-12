@@ -19,9 +19,10 @@ description: How to write and improve WatchParty's Claude Code subagents (.claud
 - A skill is shared knowledge. Role-specific instructions belong in the agent body.
 
 ## Model choice (current IDs: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`)
-- `opus`: orchestration, architecture, security review, agent building (judgment-heavy).
-- `sonnet`: implementation and design work.
-- `haiku`: only for narrow, high-volume helper tasks, after an eval shows it holds quality.
+- `opus`: hard reasoning and costly mistakes: orchestrator, software-architect, security-engineer, agent-console-engineer (D14).
+- `sonnet`: strong everyday engineering and design (the other experts, including agent-builder).
+- `haiku`: small, well-defined jobs whose output scripts can check (netlify-engineer). Move an agent up if its eval shows misses.
+- The table of all models is `docs/agent-brains.md`. Keep it in sync whenever `model:` changes.
 
 ## Evals before changes
 1. Keep 3–5 representative tasks per agent in `docs/agent-evals/<agent>.md`, each with the expected outcome and a pass/fail rubric (did it stay in its lane, follow the decisions, write the hand-off note, produce a correct result).

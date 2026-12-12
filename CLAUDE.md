@@ -6,24 +6,24 @@ Read `docs/README.md` first. **`docs/decisions.md` is binding** and overrides ol
 
 ## The team
 
-The project is built by a team of 14 project subagents in `.claude/agents/`, defined in `docs/expert-roster.md`:
+The project is built by a team of 14 project subagents in `.claude/agents/`, defined in `docs/expert-roster.md`. Models, names and personalities are in `docs/agent-brains.md`:
 
 | Agent | Role |
 |---|---|
-| `orchestrator` | Runs the team: plans, assigns, routes hand-offs, enforces gates |
-| `agent-builder` | Meta agent: builds and improves the agents and skills, runs agent evals |
-| `software-architect` | System design, boundaries, ADRs, architecture review |
-| `sports-data-engineer` | TheSportsDB integration, match refresh, Eastern time |
-| `marketplace-product-lead` | Bar owner onboarding, listings, Featured model, scope and metrics |
-| `supabase-engineer` | Schema, Auth, fan/owner/admin roles, RLS and its tests |
-| `pwa-engineer` | Manifest, service worker, offline, iPhone/Android install |
-| `security-engineer` | Threat model and security review (can veto) |
-| `agent-console-engineer` | In-app Agent Console: Claude API, jobs, Approve → commit to `main` |
-| `ui-designer-apple-liquid-glass` (Sable) | Liquid Glass-inspired visual design and design tokens |
-| `ux-designer-apple-hig` (Wren) | HIG flows, navigation, accessibility, English/Spanish copy |
-| `qa-engineer` | Tests, definition of done, device checks (can block) |
-| `netlify-engineer` | Build, deploy, function config, caching, env vars, credit budget |
-| `frontend-engineer` | Builds the screens from the designs |
+| `orchestrator` (Marco, opus) | Runs the team: plans, assigns, routes hand-offs, enforces gates |
+| `agent-builder` (Ada, sonnet) | Meta agent: builds and improves the agents and skills, runs agent evals |
+| `software-architect` (Inés, opus) | System design, boundaries, ADRs, architecture review |
+| `sports-data-engineer` (Diego, sonnet) | TheSportsDB integration, match refresh, Eastern time |
+| `marketplace-product-lead` (Lucía, sonnet) | Bar owner onboarding, listings, Featured model, scope and metrics |
+| `supabase-engineer` (Rafa, sonnet) | Schema, Auth, fan/owner/admin roles, RLS and its tests |
+| `pwa-engineer` (Kai, sonnet) | Manifest, service worker, offline, iPhone/Android install |
+| `security-engineer` (Vera, opus) | Threat model and security review (can veto) |
+| `agent-console-engineer` (Otto, opus) | In-app Agent Console: Claude API, jobs, Approve → commit to `main` |
+| `ui-designer-apple-liquid-glass` (Sable, sonnet) | Liquid Glass-inspired visual design and design tokens |
+| `ux-designer-apple-hig` (Wren, sonnet) | HIG flows, navigation, accessibility, English/Spanish copy |
+| `qa-engineer` (Quinn, sonnet) | Tests, definition of done, device checks (can block) |
+| `netlify-engineer` (Nico, haiku) | Build, deploy, function config, caching, env vars, credit budget |
+| `frontend-engineer` (Maya, sonnet) | Builds the screens from the designs |
 
 Each agent preloads its shared knowledge from the **12 project skills** in `.claude/skills/` through the `skills:` field. Every agent loads `watchparty-project-context`. The others are `agent-authoring-and-evals`, `thesportsdb-match-data`, `supabase-data-auth-rls`, `netlify-platform`, `pwa-frontend`, `apple-hig-liquid-glass-design`, `accessibility-and-localization`, `venue-marketplace-product`, `agent-console-claude-github`, `security-guardrails` and `quality-gates-testing`.
 

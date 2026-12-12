@@ -15,6 +15,7 @@ These documents are the shared context for the team of expert agents that will b
 | 7 | [07-testing-and-accessibility.md](07-testing-and-accessibility.md) | Test strategy (unit, RLS, end-to-end, PWA) and accessibility (WCAG 2.2 AA) |
 | — | [decisions.md](decisions.md) | **Decision log (D1–D12): overrides older text in every other doc.** Netlify Free credit budget, one GitHub token, no MFA in v1, demo venues |
 | — | [expert-roster.md](expert-roster.md) | The 14 expert agents that design, build, test, deploy and run the app, and the skills they share |
+- [agent-brains.md](agent-brains.md): each agent's model, first name and personality (D14).
 
 Team files (built from [expert-roster.md](expert-roster.md)): 14 subagents in `.claude/agents/`, 12 shared skills in `.claude/skills/`, and the team guide in [`CLAUDE.md`](../CLAUDE.md). Start a team session with `claude --agent orchestrator`.
 

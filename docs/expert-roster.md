@@ -1,5 +1,7 @@
 # Expert roster: the agent team for WatchParty
 
+Models, first names and personalities: see [agent-brains.md](agent-brains.md) (D14).
+
 **Project decision this roster serves:** WatchParty is a PWA on Netlify. It has a static front end, Netlify Functions for the TheSportsDB, Claude and GitHub calls, Supabase for login and venue data, and **no other servers**.
 
 Each expert below is a project subagent in `.claude/agents/<id>.md` (built, see [CLAUDE.md](../CLAUDE.md)), in the format described in [06-agent-console.md](06-agent-console.md) §1 and decision D10. The Agent Console lists them by **name, model and personality**. Model aliases map to `opus` → `claude-opus-5-5`, `sonnet` → `claude-sonnet-5-5`, `haiku` → `claude-haiku-5-5`.
@@ -10,20 +12,20 @@ Each expert below is a project subagent in `.claude/agents/<id>.md` (built, see 
 
 | # | Agent id | Name / persona | Model | One-line job |
 |---|---|---|---|---|
-| 1 | `orchestrator` | Orchestrator | opus | Runs the team. Turns goals into tasks, assigns them to the right expert, sequences hand-offs, tracks status, and makes sure every change passes review and QA before it is proposed for approval. |
-| 2 | `agent-builder` | Meta agent | opus | Builds and improves the agents themselves. Writes and tunes `.claude/agents/*.md` (prompts, models, tools), runs evals on agent output, and retires or splits agents that underperform. |
-| 3 | `software-architect` | Software architect | opus | Owns the system design (static site + Functions + Supabase, no other servers), module boundaries, data flow and decision records, and blocks changes that break the architecture. |
-| 4 | `sports-data-engineer` | Sports data integration expert | sonnet | Owns the TheSportsDB integration: league and team IDs, the round-based fetch strategy within the free-key limits, normalization, UTC → Eastern time, and the scheduled/background refresh. |
-| 5 | `marketplace-product-lead` | Venue marketplace product expert | sonnet | Owns the two-sided product: bar owner onboarding, the listing flow (sound, specials), venue approval, the Featured business model and pricing, and the metrics that prove value to bars. |
-| 6 | `supabase-engineer` | Supabase data and roles engineer | sonnet | Owns the Postgres schema, migrations, PostGIS "near me" queries, Supabase Auth and the fan / owner / admin roles with row level security, and the tests that prove it. |
-| 7 | `pwa-engineer` | Mobile / PWA expert | sonnet | Makes the app installable and fast on iPhone and Android: manifest, icons, service worker and caching, offline mode, install prompts, geolocation, and the native-wrapper decision. |
-| 8 | `security-engineer` | Security expert | opus | Threat-models the whole app and the Agent Console. Reviews every change for secrets, RLS gaps, injection and XSS, owns token scopes, the path allow-list, rate limits and security headers, and can veto a proposal. |
-| 9 | `agent-console-engineer` | Agent-console engineer | sonnet | Builds `/admin/agents`: the agent list, streaming chat via the Claude API, background jobs with tool use, the proposal/diff/approve flow, and atomic GitHub commits from Netlify Functions. |
-| 10 | `ui-designer-apple-liquid-glass` | **Sable** | sonnet | Designs the visual layer in an Apple Liquid Glass style: translucent materials, depth, typography, color, iconography, motion and components, while keeping text legible and contrast compliant. |
-| 11 | `ux-designer-apple-hig` | **Wren** | sonnet | Designs flows and information architecture to Apple's Human Interface Guidelines: the fan "pick a match → find a bar" journey, owner onboarding, navigation, accessibility and Spanish/English content. |
-| 12 | `qa-engineer` | QA engineer | sonnet | Owns test strategy and the quality gate: unit, RLS, function and mobile end-to-end tests, accessibility scans, API fixtures, and real-device install checks, and reports defects back to the orchestrator. |
-| 13 | `netlify-engineer` | Netlify engineer | sonnet | Owns build, deploy and hosting: `netlify.toml`, Functions configuration and time limits, scheduled and background functions, CDN caching and Blobs, environment variables and deploy contexts, and rollback. |
-| 14 | `frontend-engineer` | Front-end engineer *(added)* | sonnet | Implements the screens Sable and Wren design (Vite app, components, routing, supabase-js calls, i18n, Eastern-time display), so designers design and the specialists stay in their lane. |
+| 1 | `orchestrator` | **Marco** (Orchestrator) | opus | Runs the team. Turns goals into tasks, assigns them to the right expert, sequences hand-offs, tracks status, and makes sure every change passes review and QA before it is proposed for approval. |
+| 2 | `agent-builder` | **Ada** (Meta agent) | sonnet | Builds and improves the agents themselves. Writes and tunes `.claude/agents/*.md` (prompts, models, tools), runs evals on agent output, and retires or splits agents that underperform. |
+| 3 | `software-architect` | **Inés** (Software architect) | opus | Owns the system design (static site + Functions + Supabase, no other servers), module boundaries, data flow and decision records, and blocks changes that break the architecture. |
+| 4 | `sports-data-engineer` | **Diego** (Sports data integration expert) | sonnet | Owns the TheSportsDB integration: league and team IDs, the round-based fetch strategy within the free-key limits, normalization, UTC → Eastern time, and the scheduled/background refresh. |
+| 5 | `marketplace-product-lead` | **Lucía** (Venue marketplace product expert) | sonnet | Owns the two-sided product: bar owner onboarding, the listing flow (sound, specials), venue approval, the Featured business model and pricing, and the metrics that prove value to bars. |
+| 6 | `supabase-engineer` | **Rafa** (Supabase data and roles engineer) | sonnet | Owns the Postgres schema, migrations, PostGIS "near me" queries, Supabase Auth and the fan / owner / admin roles with row level security, and the tests that prove it. |
+| 7 | `pwa-engineer` | **Kai** (Mobile / PWA expert) | sonnet | Makes the app installable and fast on iPhone and Android: manifest, icons, service worker and caching, offline mode, install prompts, geolocation, and the native-wrapper decision. |
+| 8 | `security-engineer` | **Vera** (Security expert) | opus | Threat-models the whole app and the Agent Console. Reviews every change for secrets, RLS gaps, injection and XSS, owns token scopes, the path allow-list, rate limits and security headers, and can veto a proposal. |
+| 9 | `agent-console-engineer` | **Otto** (Agent-console engineer) | opus | Builds `/admin/agents`: the agent list, streaming chat via the Claude API, background jobs with tool use, the proposal/diff/approve flow, and atomic GitHub commits from Netlify Functions. |
+| 10 | `ui-designer-apple-liquid-glass` | **Sable** (UI designer) | sonnet | Designs the visual layer in an Apple Liquid Glass style: translucent materials, depth, typography, color, iconography, motion and components, while keeping text legible and contrast compliant. |
+| 11 | `ux-designer-apple-hig` | **Wren** (UX designer) | sonnet | Designs flows and information architecture to Apple's Human Interface Guidelines: the fan "pick a match → find a bar" journey, owner onboarding, navigation, accessibility and Spanish/English content. |
+| 12 | `qa-engineer` | **Quinn** (QA engineer) | sonnet | Owns test strategy and the quality gate: unit, RLS, function and mobile end-to-end tests, accessibility scans, API fixtures, and real-device install checks, and reports defects back to the orchestrator. |
+| 13 | `netlify-engineer` | **Nico** (Netlify engineer) | haiku | Owns build, deploy and hosting: `netlify.toml`, Functions configuration and time limits, scheduled and background functions, CDN caching and Blobs, environment variables and deploy contexts, and rollback. |
+| 14 | `frontend-engineer` | **Maya** (Front-end engineer, *added*) | sonnet | Implements the screens Sable and Wren design (Vite app, components, routing, supabase-js calls, i18n, Eastern-time display), so designers design and the specialists stay in their lane. |
 
 Personality lines. Per decision D10 they live in the **body** of each agent file (a `**Personality:**` line under the `# Name` heading), not in the frontmatter. The Agent Console reads them from there:
 

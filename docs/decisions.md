@@ -29,7 +29,7 @@ Monthly credit budget (all agents must respect it):
 
 Rules that follow from it:
 1. `agent-approve` refuses to commit when 10 production deploys have already happened this calendar month (counter in Supabase), and the console shows "deploys left this month". Batch several approved proposals into one commit when possible.
-2. `netlify.toml` has a build `ignore` command, so commits that only touch `docs/`, `.claude/`, `CLAUDE.md` or `*.md` **do not build or deploy**. They cost no deploy credits.
+2. `netlify.toml` has a build `ignore` command, so commits that only touch `docs/`, `.claude/`, `knowledge/`, `CLAUDE.md` or `*.md` **do not build or deploy**. They cost no deploy credits.
 3. Match refresh runs every **6 hours** (not 3), and agent jobs keep the 12-minute cap.
 4. Check credit usage in the Netlify dashboard weekly. If usage passes 80%, stop approvals until the next cycle.
 
@@ -85,3 +85,14 @@ Start a team session with `claude --agent orchestrator`. The orchestrator then r
 | Anthropic API usage | from day one | Capped by the Console spend limit (D6) |
 | Netlify paid plan | if 300 credits/month is not enough | Pausing the site is the failure mode on Free (D3) |
 | Supabase paid plan | when the free tier's limits or project pausing become a problem | Check Supabase's current Free-plan limits |
+
+## D13 — Public data is read without a function call per request (2026-12-12)
+Public data (matches and venues) is read **straight from Supabase** with the publishable key, protected by RLS, or from **CDN-cached responses**. It is **not** read through a Netlify Function on every request. The reason is the Free plan's 300-credit cap (D3). Function compute costs 10 credits per GB-hour. A measured model of v1 traffic (`knowledge/netlify-engineer/examples/03-credit-budget.mjs`) puts uncached function reads at about 312 credits a month, which would pause the site. Direct and cached reads come to about 248. Netlify Functions are kept for work that needs a secret or a third party: the TheSportsDB refresh, the Claude API, the GitHub commit on Approve, and admin actions.
+
+## D14 — Agent models and names (2026-12-12)
+Each agent's model is set in its `model:` field. The rule:
+- `opus` for hard reasoning and costly mistakes: orchestrator, software-architect, security-engineer, agent-console-engineer.
+- `sonnet` for strong everyday engineering and design.
+- `haiku` for small, well-defined jobs.
+
+Each agent has a first name and a personality in its file body (D10). The full list is in `docs/agent-brains.md`.
