@@ -13,6 +13,7 @@ These documents are the shared context for the team of expert agents that will b
 | 5 | [05-architecture.md](05-architecture.md) | Static Netlify site + Netlify Functions + Supabase: layout, data flow, env vars |
 | 6 | [06-agent-console.md](06-agent-console.md) | The in-app Agent Console: listing agents, chatting through the Claude API, the approve-to-commit flow, security, long jobs |
 | 7 | [07-testing-and-accessibility.md](07-testing-and-accessibility.md) | Test strategy (unit, RLS, end-to-end, PWA) and accessibility (WCAG 2.2 AA) |
+| — | [expert-roster.md](expert-roster.md) | The 14 expert agents that design, build, test, deploy and run the app, and the skills they share |
 
 Supporting files:
 
