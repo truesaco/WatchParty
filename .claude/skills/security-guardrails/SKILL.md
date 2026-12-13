@@ -11,7 +11,7 @@ Browser (untrusted) → Netlify Functions (trusted, hold the secrets) → Supaba
 ## Secrets
 - Server-only, secret-flagged, Functions-scoped env vars: `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `GITHUB_TOKEN`, `INTERNAL_JOB_SECRET`.
 - **Never** in client code, never under a `VITE_`/`PUBLIC_`/`NEXT_PUBLIC_` prefix, never in logs or error responses.
-- `npm run build` scans `dist/`, and `propose_change`/Approve scan every proposal, for `sk-ant-`, `github_pat_`, `ghp_`, JWTs (`eyJhbGciOi`) and `SERVICE_ROLE`. Any hit fails the build or the proposal.
+- `npm run build` scans `dist/`, and `propose_change`/Approve scan every proposal, for `sk-ant-`, `github_pat_`, `ghp_`, `sb_secret_` (Supabase secret keys), JWTs (`eyJhbGciOi`) and `SERVICE_ROLE`. Any hit fails the build or the proposal.
 
 ## GitHub token (D4)
 One fine-grained PAT: only `truesaco/WatchParty`, **Contents: read and write** (Metadata read automatic), **no Workflows** (so `.github/workflows` cannot be changed), with an expiry date and rotation. Used **only** by `agent-approve`. Agent jobs read the bundled snapshot.

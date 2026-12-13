@@ -227,7 +227,7 @@ function checkPath(p: string) {
 }
 ```
 
-Other content checks: at most 20 files per proposal and 200 KB per file; UTF-8 text only; reject content matching secret patterns (`sk-ant-`, `github_pat_`, `ghp_`, `eyJhbGciOi…` JWTs, `SUPABASE_SERVICE_ROLE`), and reject any `VITE_`/`PUBLIC_` variable whose name suggests a secret.
+Other content checks: at most 20 files per proposal and 200 KB per file; UTF-8 text only; reject content matching secret patterns (`sk-ant-`, `github_pat_`, `ghp_`, `sb_secret_`, `eyJhbGciOi…` JWTs, `SUPABASE_SERVICE_ROLE`), and reject any `VITE_`/`PUBLIC_` variable whose name suggests a secret.
 
 The key idea is that **agents can never change the code that enforces these rules** (`netlify/**`), the agent definitions (`.claude/**`) or the build and deploy config.
 

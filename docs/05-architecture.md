@@ -135,7 +135,7 @@ Set in Netlify → Site configuration → Environment variables. Give every vari
 
 **Deploy contexts (D21):** `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` have a value only in **Production**. Deploy Previews and branch deploys get no value, so the Agent Console is off there and code on a branch can't spend Claude credits or push to `main`. `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and the `VITE_SUPABASE_*` values use the **staging** project's values outside Production. `INTERNAL_JOB_SECRET` has a different value in each context. No secret gets the Builds scope. (To verify: Netlify's setting for Deploy Previews of pull requests from forks; keep fork previews off or without secrets.)
 
-**Rule:** a variable whose name carries the bundler's public prefix (`VITE_` here; `NEXT_PUBLIC_` and others in other stacks) is compiled into JavaScript that anyone can read. Secrets must never carry one. `npm run build` runs a secret scan that fails the build if `dist/` contains `sk-ant-`, `github_pat_`, `ghp_` or the service-role JWT. Changing any variable takes effect only on the next deploy, and a `VITE_` change is a deploy by itself (D3 budget).
+**Rule:** a variable whose name carries the bundler's public prefix (`VITE_` here; `NEXT_PUBLIC_` and others in other stacks) is compiled into JavaScript that anyone can read. Secrets must never carry one. `npm run build` runs a secret scan that fails the build if `dist/` contains `sk-ant-`, `github_pat_`, `ghp_`, `sb_secret_` or the service-role JWT. Changing any variable takes effect only on the next deploy, and a `VITE_` change is a deploy by itself (D3 budget).
 
 ## 5. Security headers (all pages)
 
@@ -160,6 +160,12 @@ Set in Netlify → Site configuration → Environment variables. Give every vari
 Each deploy context therefore gets its own pinned host, generated at build time (below). Do not render Google profile pictures (`user_metadata.avatar_url`, `*.googleusercontent.com`) in v1: that keeps `img-src` unchanged and shares less personal data. The `/auth/*` block keeps reset and return pages out of every cache and stops them from sending a referrer. **To verify:** that Netlify applies path headers to SPA-rewritten routes (not sourced; see the test and fallback in `knowledge/netlify-engineer/docs/04-headers-csp-and-auth-routes.md`).
 
 **CSP per deploy context (D22, F5).** `connect-src` and `img-src` name one exact Supabase host per context: the production project in Production, the **staging** project in Deploy Previews and branch deploys (D21), and `http://127.0.0.1:54321` for a local `supabase start` stack. A static value cannot do that, so the build writes it. `scripts/write-csp.mjs` runs after `vite build` inside `npm run build`. It reads `VITE_SUPABASE_URL` (Builds scope, per context), accepts only `https://<project-ref>.supabase.co`, or `http://127.0.0.1:54321` on a local build outside Netlify, and fails the build otherwise. It writes `dist/_headers` with one `/*` block carrying the full CSP for that host. The CSP line is removed from `netlify.toml`, so one source sets it. The simplest option was chosen over `[context.deploy-preview]` header overrides, because that support is not sourced. **To verify after the first Deploy Preview:** `curl -sI` on the preview shows exactly one CSP with the staging host, and the `Referrer-Policy`, `X-Content-Type-Options` and `Permissions-Policy` headers from `netlify.toml` are still present (how `_headers` merges with `netlify.toml` is not sourced). `scripts/**`, `public/_headers` and `netlify.toml` are on the Agent Console deny-list (D6, D19), so agents cannot change the CSP.
+
+The policy the script writes (this line is the source of truth; `<supabase-host>` is the one host accepted above, for example `https://<project-ref>.supabase.co`):
+
+```
+Content-Security-Policy: default-src 'self'; img-src 'self' https://r2.thesportsdb.com <supabase-host> data:; connect-src 'self' <supabase-host>; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'
+```
 
 There is deliberately no `manifest-src` or `worker-src`: both fall back to `default-src 'self'`, which allows our same-origin `/manifest.webmanifest` and `/sw.js`. **Don't tighten `default-src`** (for example to `'none'`) without adding `manifest-src 'self'; worker-src 'self'`, or installs and offline mode break. Keep the service worker an external file, never inline. (The CSP fallback rule is from the CSP spec; confirm in DevTools that no violations appear.)
 
@@ -207,7 +213,7 @@ Rules for the allow-list:
 
 ## 8. Supabase Auth settings (D22, G9)
 
-Set in each Supabase project's dashboard (production and staging), under Authentication. Owner: security-engineer. Sources and quotes: `knowledge/security-engineer/docs/04-supabase-auth-password-oauth.md` (Supabase docs, retrieved 2026-12-12). Values marked **(to verify)** must be checked in the dashboard before launch.
+Set in each Supabase project's dashboard (production and staging), under Authentication. Owner: security-engineer. Sources and quotes: `knowledge/security-engineer/docs/04-supabase-auth-password-oauth.md` (Supabase docs, retrieved 2026-12-13). Values marked **(to verify)** must be checked in the dashboard before launch.
 
 | Setting | v1 value | Why |
 |---|---|---|

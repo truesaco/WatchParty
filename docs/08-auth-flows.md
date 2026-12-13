@@ -342,6 +342,6 @@ Neutral Latin American Spanish, informal "tú", plain words. The minimum passwor
 | security-engineer | Leaked-password check, if the plan allows it. |
 | frontend-engineer, qa-engineer | **(to verify)** Google sign-in (PKCE through `/auth/callback`) from the **installed iPhone PWA** and on Android: does the return land back in the app or in the browser, and does the PKCE verifier survive the round trip? Test on devices. |
 | frontend-engineer, qa-engineer | **(to verify)** The reset link (`token_hash`) from iPhone Mail, Gmail app and desktop: it should open and work in each. Check that a scanner fetching the page does not use the token. |
+| Project lead | Terms and privacy links on Create account: none exist yet. Add the line once those pages exist. |
 
 Settled by security rulings (D22 wave 2): minimum password length 12, length only; neutral sign-up failure message; reset by `token_hash` with `signOut({ scope: 'others' })`; Google profile picture not shown; Supabase links Google to an existing account with the same email, so the "Ways you sign in" row lets people notice it.
-| Project lead | Terms and privacy links on Create account: none exist yet. Add the line once those pages exist. |

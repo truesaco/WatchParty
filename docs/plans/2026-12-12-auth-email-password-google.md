@@ -1,7 +1,7 @@
 # Plan: Supabase Auth with email/password + Google (D22) — design and SQL only
 
 Owner: orchestrator (Marco). Approved by the project lead: 2026-12-12.
-Status: **planned, not started** — the orchestrator ran as a subagent without the Agent tool, so no expert could be started. Run this plan from a main-thread team session (`claude --agent orchestrator`), or have the main thread start the experts below with these briefs.
+Status: **done (2026-12-13).** Run from the main thread (the orchestrator, as a subagent, could not start experts). Waves 1–2 done; security gate PASS with follow-ups, QA gate PASS with follow-ups. Follow-ups are listed in the commit and in doc 07 §4.
 
 ## Goal
 Replace magic-link with email/password (sign up, log in, log out, forgot/reset) plus **Continue with Google** (`signInWithOAuth({ provider: 'google' })`). No invite, email confirmation **off** in v1. Roles stay `fan` (default) / `owner` / `admin`. Design, docs and SQL only: **no `src/`, `netlify/`, `package.json`, `netlify.toml`.**
