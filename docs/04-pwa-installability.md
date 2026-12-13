@@ -120,7 +120,7 @@ Still to verify: that `/auth/reset?token_hash=...&type=recovery` is denied exact
 
 **Playwright checks to add (doc 07):** (a) with the service worker in control, a navigation to `/auth/reset?token_hash=x&type=recovery` hits the network (assert with a route handler that counts the request) and is not answered by the worker; (b) with the context offline, `/auth/login` shows the offline state text and no form; (c) after the check, `caches.keys()` and the cache contents contain no `/auth/` URL and no `supabase.co` URL; (d) one online load, then an offline reload of `/` shows the app shell.
 
-Update flow: register with `registerType: 'prompt'`. When a new service worker is waiting, show "New version available – Reload". This matters because Agent Console approvals redeploy the site often (doc 06).
+Update flow: register with `registerType: 'autoUpdate'` (changed 2026-12-13). A new deploy's service worker skips waiting, takes over, and the page reloads once onto the new version. The earlier `'prompt'` flow ("New version available – Reload") left the project lead on an old version after three deploys because the toast was easy to miss and the waiting worker only activates once every tab is closed. This matters because deploys are frequent (doc 06).
 
 Headers (ADR 0002): none live in `netlify.toml`. `scripts/write-csp.mjs` writes them into `dist/_headers` after `vite build`: `/sw.js` gets `Cache-Control: no-cache`, `/manifest.webmanifest` gets `Content-Type: application/manifest+json`, `/assets/*` gets `public, max-age=31536000, immutable`, and `/auth/*` gets `no-store` (checked in `dist/_headers` by the wave 3 build). Netlify's default for `/workbox-*.js` (revalidate on each load) is fine because its file name carries a content hash.
 

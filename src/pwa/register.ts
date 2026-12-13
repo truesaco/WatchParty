@@ -1,5 +1,7 @@
-// Service worker registration (registerType 'prompt', doc 04 §4). The new worker waits until the
-// person taps Reload; only then do we skipWaiting and reload.
+// Service worker registration (registerType 'autoUpdate', doc 04 §4). A new deploy's worker installs, skips waiting
+// and takes over, and the page reloads once onto the new version. (It was 'prompt' until 2026-12-13: people never saw
+// the Reload toast and kept getting the old version.) onNeedRefresh no longer fires in this mode; the toast stays
+// as a harmless fallback.
 import { registerSW } from 'virtual:pwa-register';
 import { createStore } from './store';
 

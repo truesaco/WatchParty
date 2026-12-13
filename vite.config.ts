@@ -13,7 +13,7 @@ export default defineConfig({
     // Caching rules (doc 04 §4): never cache Supabase or /auth/*; /api/matches is stale-while-revalidate.
     VitePWA({
       strategies: 'generateSW',
-      registerType: 'prompt',
+      registerType: 'autoUpdate', // a new deploy takes over on the next visit (prompt mode left people on old versions)
       // CSP has script-src 'self' (doc 05 §5): no inline register script.
       // The app registers the worker itself via `virtual:pwa-register` (src/pwa/).
       injectRegister: false,
@@ -45,6 +45,7 @@ export default defineConfig({
         // Auth and API navigations are never answered by the precached shell (doc 04 §4.1).
         navigateFallbackDenylist: [/^\/api\//, /^\/auth\//],
         cleanupOutdatedCaches: true,
+        clientsClaim: true, // with skipWaiting (autoUpdate): the new worker controls open pages at once
         runtimeCaching: [
           {
             // Full-page /auth/* loads: network only; offline falls back to the precached offline.html.
