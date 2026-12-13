@@ -41,7 +41,7 @@ Each agent preloads its shared knowledge from the **12 project skills** in `.cla
 - Never put secrets in client code or in public env vars. Only Netlify Functions hold `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` (the token is used only by `agent-approve`, D4).
 - Never call the TheSportsDB API from the browser or in automated tests. Free key `123`, ≥ 2.1 s between calls (D7). (Team badge images from `r2.thesportsdb.com` are fine.)
 - No GitHub Actions CI in v1 (D17). Vitest and the secret scan run in `npm run build`. Run pgTAP, Playwright + axe and Lighthouse in your session before pushing app changes.
-- No PostGIS or geolocation in v1: venues are filtered by city (D18). Fans read venues with a direct `rpc('venues_for_match')`, not a function (D15).
+- No PostGIS in v1. Venues are filtered by city and can be sorted by distance after a "Near me" tap; the fan's location stays on the device (D25, replaces D18). Fans read venues with a direct `rpc('venues_for_match')`, not a function (D15).
 - Times are stored in UTC and shown in `America/New_York`.
 - Demo venues use made-up names labeled "(Demo)" (D9).
 - If a doc is wrong, fix it in the same change. Changes to `docs/decisions.md` need the project lead's approval.

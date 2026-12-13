@@ -1,6 +1,6 @@
 ---
 name: supabase-data-auth-rls
-description: WatchParty's Supabase layer. Postgres schema and migrations (profiles, matches, venues, venue_matches, agent tables), city-filtered venue query (no PostGIS in v1), Supabase Auth, fan/owner/admin roles, row level security, protected admin-only columns, admin RPCs and RLS tests. Use for any database, auth or permission work.
+description: WatchParty's Supabase layer. Postgres schema and migrations (profiles, matches, venues, venue_matches, agent tables), city-filtered venue query with venue coordinates (no PostGIS, D25), Supabase Auth, fan/owner/admin roles, row level security, protected admin-only columns, admin RPCs and RLS tests. Use for any database, auth or permission work.
 ---
 
 # Supabase data, auth and RLS (full SQL: `docs/03-data-model-and-rls.md`, verified on plain Postgres 16)
@@ -8,7 +8,7 @@ description: WatchParty's Supabase layer. Postgres schema and migrations (profil
 ## Tables
 - `profiles(id → auth.users, role app_role ['fan','owner','admin'], display_name)`. Created by a trigger on sign-up (role `fan`).
 - `matches(id text = idEvent or 'manual-<uuid>', source, league, teams, badges, kickoff_utc timestamptz, status, postponed, stadium)`. Written by the service role and admins.
-- `venues(id, owner_id, name, address, city (the fan's filter, D18), phone, website, photo_url, sound_default, is_demo, status ['pending','approved','hidden'], is_featured, featured_until)`.
+- `venues(id, owner_id, name, address, city (the fan's filter), latitude/longitude (nullable double precision, both or neither, D25), phone, website, photo_url, sound_default, is_demo, status ['pending','approved','hidden'], is_featured, featured_until)`.
 - `venue_matches(venue_id, match_id, sound_on, special ≤280, notes ≤500, unique(venue_id, match_id))`.
 - Agent Console (doc 06 §7): `agent_jobs`, `agent_job_events`, `agent_proposals`, `agent_audit` (admin read, service-role write), `agent_usage` + `bump_usage()` (service role only), `deploy_log` + `deploys_this_month()` and `deploy_budget` + `admin_set_credits_over_80()` (D16).
 
@@ -18,7 +18,7 @@ description: WatchParty's Supabase layer. Postgres schema and migrations (profil
 - The public reads approved venues and their listings. Owners see and edit **only their own** rows. Admins do everything.
 - **Protected columns:** the trigger `protect_venue_admin_columns` lets only an admin or the service role change `status`, `is_featured`, `featured_until`, `owner_id`, and forces `pending`/not-featured on insert. `profiles.role` is not updatable by `authenticated` (column grant on `display_name` only).
 - Admin actions go through RPCs: `admin_set_featured(venue, bool, until)`, `admin_set_role(user, role)`.
-- `venues_for_match(p_match, p_city default null)` and `venue_cities()` are `security invoker`. The browser calls them directly (D15). Order: featured first, then by name. No PostGIS, no coordinates (D18).
+- `venues_for_match(p_match, p_city default null)` and `venue_cities()` are `security invoker`. The browser calls them directly (D15). Order: featured first, then by name (the browser re-sorts by distance after a Near me tap). Returns `latitude, longitude` as the last two columns. No PostGIS (D25).
 
 ## Keys
 - The publishable (anon) key goes to the browser.

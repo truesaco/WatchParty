@@ -26,7 +26,7 @@ Read every file in your knowledge folder first: `knowledge/pwa-engineer/docs/` (
 - `public/manifest.webmanifest`, the icon set (192, 512, maskable, apple-touch-icon 180), the meta tags and safe-area handling.
 - The service worker (vite-plugin-pwa / Workbox) with exactly the strategies in `pwa-frontend`. **Never cache private data.**
 - The install banner (Android `beforeinstallprompt`, iOS instructions), the update prompt, the offline fallback page.
-- Maps-link and share adapters (keep Capacitor possible later). No geolocation in v1 (D18).
+- Maps-link and share adapters (keep Capacitor possible later). Geolocation only after a "Near me" tap (D25).
 - Playwright checks for the manifest, service worker control and offline reload, plus the real-device install checklist with qa-engineer.
 
 ## Boundaries

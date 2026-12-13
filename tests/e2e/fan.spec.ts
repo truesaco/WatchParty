@@ -5,10 +5,14 @@ import { FAN, gotoReady, mockNetwork, signInAs } from './helpers';
 test.describe('fan', () => {
   test('home shows leagues, days and Eastern times, with no location prompt', async ({ page, context }) => {
     const c = await mockNetwork(context);
-    let geo = false;
+    const geo = false;
     await page.addInitScript(() => {
       const g = navigator.geolocation;
-      if (g) g.getCurrentPosition = () => ((window as unknown as { __geo: boolean }).__geo = true);
+      if (g) {
+        const flag = () => ((window as unknown as { __geo: boolean }).__geo = true);
+        g.getCurrentPosition = flag;
+        g.watchPosition = () => (flag(), 0);
+      }
     });
     await gotoReady(page, '/');
     await expect(page.getByRole('heading', { level: 1, name: 'Matches' })).toBeVisible();
@@ -50,7 +54,22 @@ test.describe('fan', () => {
     await expect(dir).toHaveAttribute('target', '_blank');
     await expect(dir).toHaveAttribute('rel', /noopener/);
     await expect(page.getByText('Venues marked Demo are made-up examples.')).toBeVisible();
+    await expect(page.getByText(/\d mi$/)).toHaveCount(0); // no distances until Near me is tapped (D25)
     expect(c.unexpected).toEqual([]);
+  });
+
+  test('match page does not touch geolocation on load', async ({ page, context }) => {
+    await mockNetwork(context);
+    await page.addInitScript(() => {
+      const g = navigator.geolocation;
+      const flag = () => ((window as unknown as { __geo: boolean }).__geo = true);
+      g.getCurrentPosition = flag;
+      g.watchPosition = () => (flag(), 0);
+    });
+    await gotoReady(page, '/match/m-epl-1');
+    await expect(page.getByRole('heading', { level: 3 })).toHaveCount(3);
+    await expect(page.getByRole('button', { name: 'Near me' })).toHaveAttribute('aria-pressed', 'false');
+    expect(await page.evaluate(() => (window as unknown as { __geo?: boolean }).__geo)).toBeFalsy();
   });
 
   test('city filter narrows the list and keeps the choice in the URL', async ({ page, context }) => {

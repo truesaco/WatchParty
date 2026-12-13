@@ -49,7 +49,7 @@ export function headersFile(host) {
   Content-Security-Policy: ${csp(host)}
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
-  Permissions-Policy: geolocation=(), camera=(), microphone=()
+  Permissions-Policy: geolocation=(self), camera=(), microphone=()
 
 /auth/*
   Cache-Control: no-store

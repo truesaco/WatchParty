@@ -53,6 +53,7 @@ export default function Resources() {
           {t('resources.data.title')}
         </h2>
         <p>{t('resources.data.body')}</p>
+        <p>{t('resources.data.geo')}</p>
         <a href="https://www.thesportsdb.com" target="_blank" rel="noopener noreferrer">
           {t('resources.data.link')}
         </a>

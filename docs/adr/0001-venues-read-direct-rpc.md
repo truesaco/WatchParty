@@ -1,7 +1,7 @@
 # 0001 — Fans read venues with a direct database call, not a Netlify Function
 
 - Status: accepted by the project lead, 2026-12-12 (recorded as **D15** in [decisions.md](../decisions.md))
-- Related: D1 (no other servers), D3 (Free-plan credits), D13 (public reads without a function per request), D18 (city filter, no PostGIS)
+- Related: D1 (no other servers), D3 (Free-plan credits), D13 (public reads without a function per request), D18 (city filter), D25 (venue coordinates, no PostGIS)
 
 ## Context and Problem Statement
 

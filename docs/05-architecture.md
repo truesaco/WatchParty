@@ -111,7 +111,7 @@ Every function that serves an `/api/*` path declares `export const config = { pa
 5. The app has one client for it, `src/components/matchesData.ts`, which always asks `?days=14` (one CDN cache entry for every screen) and keeps the answer in memory for 5 minutes, so Home, Match and Owner share one fetch. The Match page falls back to a direct `matches` read (public RLS) only for an ID that is not in the list. A match an admin adds by hand (D8) appears in `/api/matches` once the CDN entry is refreshed (5 minutes), and on a phone one load later, because the service worker serves its stale copy first. There is no cache purge in v1.
 
 **Fan picks a match**
-1. The fan opens a match and, if they want, picks a city (default "All cities", D18). The app never asks for location.
+1. The fan opens a match and, if they want, picks a city (default "All cities") or taps "Near me" (D25). Location is asked only after that tap and never leaves the device.
 2. The browser calls `supabase.rpc('venues_for_match', { p_match, p_city })` directly. There is no function in between (D15, [ADR 0001](adr/0001-venues-read-direct-rpc.md)).
 3. The cards render, Featured first. Directions use address deep links (doc 03).
 
@@ -161,7 +161,7 @@ All response headers come from one generated file, `dist/_headers`, written by `
   Content-Security-Policy: <the policy below>
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
-  Permissions-Policy: geolocation=(), camera=(), microphone=()      # no location in v1 (D18)
+  Permissions-Policy: geolocation=(self), camera=(), microphone=()  # location only after a Near me tap (D25)
 
 /auth/*                                                             # reset and OAuth return pages (D22, §8)
   Cache-Control: no-store

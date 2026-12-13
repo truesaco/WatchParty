@@ -145,6 +145,23 @@ begin
   assert (select status from public.venues where name = 'Bar A2 (Demo)') = 'pending', 'insert forced to pending';
   assert (select featured_until is null from public.venues where name = 'Bar A2 (Demo)'), 'insert cleared featured_until';
   assert (select is_featured from public.venues where name = 'Bar A2 (Demo)') = false, 'insert forced not featured';
+  -- coordinates (D25): the owner sets them on their own venue; out of range, half a pair and other owners' venues fail
+  assert t.count(format('update public.venues set latitude = 25.7617, longitude = -80.1918 where id = %L returning 1', va)) = 1, 'owner sets own coordinates';
+  assert (select latitude from public.venues where id = va) = 25.7617 and (select longitude from public.venues where id = va) = -80.1918, 'coordinates stuck';
+  perform t.expect_err(format('update public.venues set latitude = 91, longitude = 0 where id = %L', va), '23514');
+  perform t.expect_err(format('update public.venues set latitude = 0, longitude = -181 where id = %L', va), '23514');
+  perform t.expect_err(format('update public.venues set latitude = 10, longitude = null where id = %L', va), '23514');
+  perform t.expect_err(format('update public.venues set latitude = null where id = %L', va), '23514');
+  assert t.count(format('update public.venues set latitude = null, longitude = null where id = %L returning 1', va)) = 1, 'owner clears coordinates';
+  assert t.count(format('update public.venues set latitude = 1, longitude = 1 where id = %L returning 1', vb)) = 0, 'A cannot set B''s coordinates';
+  insert into public.venues(owner_id, name, address, city, latitude, longitude)
+    values (t.id('a'), 'Bar A3 (Demo)', '4 Test St', 'Miami', 25.77, -80.19);
+  assert (select latitude from public.venues where name = 'Bar A3 (Demo)') = 25.77, 'owner inserts a venue with coordinates';
+  delete from public.venues where name = 'Bar A3 (Demo)';   -- keep the later venue counts unchanged
+  -- the protected columns still hold in the same statement
+  perform t.expect_err(format('update public.venues set latitude = 25.7, longitude = -80.1, is_featured = true where id = %L', va), '42501');
+  -- owners may not widen the table: B's pending venue is invisible, and a coordinate edit cannot change its owner
+  perform t.expect_err(format('update public.venues set latitude = 25.7, longitude = -80.1, owner_id = %L where id = %L', t.id('b'), va), '42501');
   -- own venue: edit, list, update, delete listing
   assert t.count($q$update public.venues set name = 'Bar A (Demo) renamed' where name = 'Bar A (Demo)' returning 1$q$) = 1, 'owner edits own venue';
   assert t.count(format('insert into public.venue_matches(venue_id, match_id, sound_on, special) values (%L, ''tsdb:1'', true, ''2x1 beers'') returning 1', va)) = 1, 'owner lists a match';
@@ -184,6 +201,7 @@ begin
   perform t.expect_err('select public.admin_set_deploy_log_verified(true)', '42501');
   perform t.expect_err(format('insert into public.venue_matches(venue_id, match_id, sound_on) values (%L, ''tsdb:1'', true)', va), '42501');
   assert t.count('select 1 from public.matches') = 2, 'fan reads matches';
+  assert t.count(format('update public.venues set latitude = 1, longitude = 1 where id = %L returning 1', va)) = 0, 'a fan (not the owner) cannot set coordinates';
   reset role;
   perform t.as_user(null, null, 'anon');
   perform t.expect_err($q$insert into public.matches(id,league_name,home_team,away_team,kickoff_utc) values ('tsdb:98','L','H','A',now())$q$, '42501');
@@ -193,6 +211,8 @@ begin
   perform t.expect_err('select public.deploy_status()', '42501');
   perform t.expect_err('select public.deploys_this_month()', '42501');
   assert t.count('select 1 from public.matches') = 2, 'anon reads matches';
+  assert t.count(format('update public.venues set latitude = 1, longitude = 1 where id = %L returning 1', va)) = 0, 'anon cannot set coordinates (no policy, no grant)';
+  perform t.expect_err($q$insert into public.venues(owner_id, name, address, city, latitude, longitude) values (gen_random_uuid(), 'Anon Bar', 'x', 'Miami', 1, 1)$q$, '42501');
   reset role;
   -- signed-in users (any role) cannot call the service-only functions
   perform t.as_user(t.id('a1'), '[{"method":"oauth"}]');
@@ -247,6 +267,7 @@ begin
   perform t.as_user(null, null, 'anon');
   assert t.count(format('select 1 from public.venues_for_match(%L, ''Miami'')', mid)) = 1, 'anon sees approved venue for the manual match';
   assert t.count('select 1 from public.venue_cities()') = 1, 'one approved city (Miami)';
+  assert (select count(*) from public.venues_for_match(mid, 'Miami') where latitude is null and longitude is null) = 1, 'RPC returns null coordinates for a venue without them (D25)';
   reset role;
   perform t.as_user(t.id('a1'), ok);
   assert t.count(format('update public.venues set status = ''hidden'' where id = %L returning 1', va)) = 1, 'admin hides';
@@ -395,6 +416,11 @@ begin
      and has_function_privilege('authenticated', p.oid, 'execute');
   assert bad is null, 'authenticated can execute service-only function: ' || coalesce(bad, '');
   assert has_function_privilege('service_role', 'public.deploy_status()', 'execute'), 'service role can call deploy_status';
+  assert has_function_privilege('anon', 'public.venues_for_match(text, text)', 'execute')
+     and has_function_privilege('authenticated', 'public.venues_for_match(text, text)', 'execute'), 'fans can call venues_for_match (D15)';
+  assert (select not p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=""'] from pg_proc p where p.oid = 'public.venues_for_match(text, text)'::regprocedure), 'venues_for_match stays security invoker, stable, search_path empty';
+  assert (select proargnames[array_length(proargnames, 1) - 1 : array_length(proargnames, 1)] = array['latitude','longitude'] and array_length(proargnames, 1) = 15
+            from pg_proc where oid = 'public.venues_for_match(text, text)'::regprocedure), 'venues_for_match returns latitude, longitude last';
   raise notice 'OK: audit of policies, admin RPCs, search_path and EXECUTE grants';
 end $$;
 

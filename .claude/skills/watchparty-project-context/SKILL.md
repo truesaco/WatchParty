@@ -1,6 +1,6 @@
 ---
 name: watchparty-project-context
-description: WatchParty project context for every agent. The docs map, binding decisions (D1–D18), conventions, task and hand-off protocol through the orchestrator, git and review rules, and architecture decision records. Use at the start of any WatchParty task.
+description: WatchParty project context for every agent. The docs map, binding decisions (D1–D25), conventions, task and hand-off protocol through the orchestrator, git and review rules, and architecture decision records. Use at the start of any WatchParty task.
 ---
 
 # WatchParty project context
@@ -24,7 +24,8 @@ WatchParty is a mobile-first PWA for soccer fans in South Florida. A fan picks a
 - **D15** Fans read venues with `supabase.rpc('venues_for_match')` directly. There is no `venues-for-match` function (ADR 0001).
 - **D16** Every production deploy is counted (`deploy-succeeded` → `deploy_log`), human pushes too. Approve stops at 8 deploys (80%) or when the month's credits pass 80%.
 - **D17** No GitHub Actions CI in v1. Vitest and the secret scan run inside `npm run build`. pgTAP, Playwright + axe and Lighthouse run in the development session before pushing app changes.
-- **D18** No PostGIS and no geolocation in v1. Venues are filtered by city, Featured first, then by name.
+- **D18** (superseded by D25) Venues are filtered by city, Featured first, then by name.
+- **D25** Bars near me: a "Near me" tap asks for location, distance is computed in the browser and the location never leaves the device. `venues.latitude`/`longitude` (no PostGIS). With location: sort by distance (no coordinates last), Featured keeps its badge. `Permissions-Policy: geolocation=(self)`.
 
 ## Docs map (read the relevant one before acting)
 | Area | Doc |

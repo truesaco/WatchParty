@@ -103,7 +103,7 @@ v1 has **no `.github/workflows/`**. Tests run in two places:
 Agents in the console cannot change `supabase/**`, so the RLS tests are not needed for their commits. A GitHub Actions CI is a [future improvement](#future-improvements).
 
 ## D18 — No PostGIS in v1: venues are filtered by city (2026-12-12)
-v1 does not use PostGIS, location columns, distance sorting or the browser's geolocation.
+**Superseded by D25 (2026-12-13).** The text below is kept for history. The city filter stays; location, coordinates and distance sorting are now allowed as D25 describes. v1 did not use PostGIS, location columns, distance sorting or the browser's geolocation.
 
 - `venues.city` is the filter. A fan picks a city (Miami, Fort Lauderdale, Doral …) from a list built from the approved venues. "All cities" is the default.
 - `venues_for_match(p_match, p_city)` returns the approved venues showing that match, **Featured first, then by name**.
@@ -157,6 +157,16 @@ Project lead instruction for the v1 build. Whether the `deploy-succeeded` event 
 2. `deploy_budget.deploy_log_verified` (admin flag, default false) records that a real production deploy produced a `deploy_log` row. Until it is true, the console says "Counting approvals only: deploy log not verified" and humans count their own pushes in the Netlify dashboard (D3 rule 4).
 3. `deploy-succeeded` writes a row only when `context = production` and the payload `site_id` matches the function's `SITE_ID`. A forged call can only add rows, which makes Approve stop **earlier**, never later (fail safe). The deploy ID primary key stops double counting.
 
+## D25 — Bars near me (2026-12-13)
+Project lead decision. Replaces D18's "no geolocation": fans may sort bars by distance, the city filter stays.
+
+1. **Tap only.** The browser asks for permission only after the fan taps "Near me" (never on load). Granted: bars sort by distance and show miles. Denied, unavailable, timeout or error: a short friendly message and the city filter keeps working.
+2. **Distance is computed in the browser** (haversine). The fan's location is **never sent, stored or logged**: not to Supabase, a function, analytics, the URL or localStorage. It lives in component state only.
+3. **Ordering.** With a location: by distance; venues without coordinates last, then by name; Featured keeps its badge but not its top position. Without a location: unchanged (Featured first, then by name). `venues_for_match` keeps that no-location order; the browser re-sorts.
+4. **Schema.** `venues.latitude` and `venues.longitude` are nullable `double precision` with range checks (-90..90, -180..180) and a check that both are set or both null. No PostGIS. `venues_for_match` returns them as its last two columns. Owners set them on their own venue through the existing RLS; `protect_venue_admin_columns` is unchanged (status, featured, featured_until, owner_id stay admin-only). Migration `20261213000002_venue_coordinates.sql`.
+5. **Owner geocoding.** Once, when the owner saves a venue whose address or city changed or has no coordinates: a Netlify Function calls Nominatim (OpenStreetMap) with at most 1 request per second, a generic `User-Agent` and no personal data, and shows "© OpenStreetMap contributors" (ODbL). If it fails, the owner types latitude and longitude by hand. Nominatim is called only server-side, so the CSP does not change.
+6. **Headers.** `Permissions-Policy` becomes `geolocation=(self), camera=(), microphone=()` (was `geolocation=()`), because `geolocation=()` blocks the API entirely. This is not a CSP change.
+
 ---
 
 ## Future improvements
@@ -165,7 +175,7 @@ Project lead instruction for the v1 build. Whether the `deploy-succeeded` event 
 - Netlify plan upgrade if the deploy budget (D3) becomes the bottleneck.
 - Payments for Featured (Stripe), replacing the manual admin toggle.
 - GitHub Actions CI running pgTAP, Playwright and Lighthouse on every pull request (D17). It needs a decision on the GitHub token, which has no Workflows permission (D4).
-- "Bars near me": PostGIS, geolocation after a tap, and distance sorting (D18).
+- "Bars near me" with PostGIS (radius queries, indexes) if the venue count outgrows sorting in the browser (D25).
 - Before public launch: turn Confirm email on, add CAPTCHA to sign-up, sign-in and reset, and tighten the sign-up rate limits. Turn on leaked-password protection if Supabase moves to Pro (D22). Custom SMTP so forgot-password reaches real users (D23).
 
 ## Production costs

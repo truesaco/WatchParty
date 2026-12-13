@@ -6,6 +6,8 @@
 -- Addresses are street intersections in each city: realistic for the Directions link, not a real business.
 -- Then it lists them (sound on/off, some specials) on the next upcoming matches found in `matches`
 -- (up to 4 matches, the nearest kickoff first; the first match gets all 7 venues, so a fan sees every city).
+-- Each venue gets approximate latitude/longitude of its intersection (D25, "Bars near me"); existing demo rows without
+-- coordinates are filled by migration 20261213000002.
 -- Never use real bar names (D9).
 --
 -- PREREQUISITES
@@ -41,17 +43,17 @@ end $$;
 -- 2. VENUES (insert only the ones that are missing)
 alter table public.venues disable trigger venues_protect;
 
-insert into public.venues (owner_id, name, address, city, sound_default, status, is_demo, is_featured)
-select (select id from seed_owner), v.name, v.address, v.city, v.sound_default, 'approved', true, v.is_featured
+insert into public.venues (owner_id, name, address, city, latitude, longitude, sound_default, status, is_demo, is_featured)
+select (select id from seed_owner), v.name, v.address, v.city, v.latitude, v.longitude, v.sound_default, 'approved', true, v.is_featured
   from (values
-    ('La Cancha Social (Demo)',      'Brickell Ave & SE 8th St',         'Miami',            true,  true),
-    ('Pibe Gol Cantina (Demo)',      'NW 2nd Ave & NW 20th St',          'Miami',            false, false),
-    ('Gol Norte Sports Bar (Demo)',  'Las Olas Blvd & SE 2nd Ave',       'Fort Lauderdale',  false, true),
-    ('Offside Social Club (Demo)',   'Hollywood Blvd & N 21st Ave',      'Hollywood',        true,  false),
-    ('Tiki Kick Alehouse (Demo)',    'E Palmetto Park Rd & S Federal Hwy', 'Boca Raton',     false, false),
-    ('Estadio Verde Grill (Demo)',   'NW 41st St & NW 87th Ave',         'Doral',            true,  false),
-    ('Tribuna 90 Lounge (Demo)',     'NW 107th Ave & NW 58th St',        'Doral',            false, false)
-  ) as v(name, address, city, sound_default, is_featured)
+    ('La Cancha Social (Demo)',      'Brickell Ave & SE 8th St',         'Miami', 25.7664, -80.1930, true, true),
+    ('Pibe Gol Cantina (Demo)',      'NW 2nd Ave & NW 20th St',          'Miami', 25.7957, -80.1990, false, false),
+    ('Gol Norte Sports Bar (Demo)',  'Las Olas Blvd & SE 2nd Ave',       'Fort Lauderdale', 26.1190, -80.1330, false, true),
+    ('Offside Social Club (Demo)',   'Hollywood Blvd & N 21st Ave',      'Hollywood', 26.0112, -80.1660, true, false),
+    ('Tiki Kick Alehouse (Demo)',    'E Palmetto Park Rd & S Federal Hwy', 'Boca Raton', 26.3500, -80.0830, false, false),
+    ('Estadio Verde Grill (Demo)',   'NW 41st St & NW 87th Ave',         'Doral', 25.8140, -80.3380, true, false),
+    ('Tribuna 90 Lounge (Demo)',     'NW 107th Ave & NW 58th St',        'Doral', 25.8330, -80.3650, false, false)
+  ) as v(name, address, city, latitude, longitude, sound_default, is_featured)
  where not exists (select 1 from public.venues x where x.is_demo and x.name = v.name);
 
 alter table public.venues enable trigger venues_protect;

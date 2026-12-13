@@ -11,7 +11,7 @@ description: WatchParty's two-sided venue marketplace. Fan and bar-owner value, 
 - **Admin** (the operator): approves venues, turns Featured on or off by hand after an offline payment (`admin_set_featured`, optional `featured_until`), adds missing matches by hand (D8).
 
 ## v1 scope
-In: the match list (EPL, UCL, La Liga, MLS, Liga 1 Peru, national teams), venues filtered by city (D18) with sound, specials and directions, owner sign-up, venue creation (pending → approved), listings, the admin Featured toggle, the Agent Console.
+In: the match list (EPL, UCL, La Liga, MLS, Liga 1 Peru, national teams), venues filtered by city or sorted by distance after a Near me tap (D25) with sound, specials and directions, owner sign-up, venue creation (pending → approved), listings, the admin Featured toggle, the Agent Console.
 Out: payments, reservations, reviews, live scores, push notifications, native store apps.
 
 ## Onboarding rules
@@ -21,7 +21,7 @@ Out: payments, reservations, reviews, live scores, push notifications, native st
 - **Demo venues (D9):** made-up names ending in " (Demo)", `is_demo = true`, a Demo badge, hidden before public launch. Never use real bar names.
 
 ## Featured model
-- Ranking: featured venues (with `featured_until` in the future or null) first, then by name (no distance in v1, D18).
+- Ranking: featured venues (with `featured_until` in the future or null) first, then by name. After a Near me tap the list sorts by distance and Featured keeps its badge (D25).
 - Featured must be clearly labeled ("Featured"). That is honest advertising and an accessibility requirement.
 - v1 pricing is offline and manual. Record each paid period (later a `featured_payments` table). Payments through Stripe are a future improvement.
 

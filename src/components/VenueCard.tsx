@@ -1,4 +1,5 @@
-import { t } from '../lib/i18n';
+import { formatMiles } from '../lib/geo';
+import { t, useLang } from '../lib/i18n';
 import { DemoBadge, FeaturedBadge, SoundPill } from './Badges';
 import { directionsHref, isHttpUrl } from './format';
 
@@ -14,10 +15,13 @@ export interface VenueRow {
   sound_on: boolean;
   special: string | null;
   notes: string | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 /** Reading order: name, Featured, Demo, address, sound, special, Directions, Call, Website. All user content is text. */
-export function VenueCard({ v }: { v: VenueRow }) {
+export function VenueCard({ v, miles }: { v: VenueRow; miles?: number | null }) {
+  const lang = useLang();
   return (
     <li>
       <article class={`venue-card${v.featured ? ' venue-card--featured' : ''}`}>
@@ -29,6 +33,7 @@ export function VenueCard({ v }: { v: VenueRow }) {
         <address class="venue-card__address">
           {v.address}, {v.city}
         </address>
+        {miles != null && <p class="venue-card__distance">{formatMiles(miles, lang)}</p>}
         <p>
           <SoundPill on={v.sound_on} />
         </p>

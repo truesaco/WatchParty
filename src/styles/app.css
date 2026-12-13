@@ -129,6 +129,10 @@ html { scroll-padding-top: var(--header-h); scroll-padding-bottom: calc(var(--ta
 
 /* Match list: one inset-grouped glass card per day, rows separated by inset hairlines */
 .day-heading { position: sticky; top: var(--header-h); z-index: 5; margin: var(--space-3) calc(var(--gutter) * -1) var(--space-2); padding: var(--space-2) calc(var(--gutter) + var(--space-3)); background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: var(--label-2); font-size: var(--text-footnote); font-weight: var(--weight-bold); text-transform: uppercase; letter-spacing: 0.05em; }
+.near-row { display: flex; align-items: flex-end; gap: var(--space-3); }
+.near-row .field { flex: 1 1 auto; min-width: 0; }
+.near-row .chip { flex: none; margin-block-end: var(--space-1); }
+.venue-card__distance { margin: 0; font-size: var(--text-footnote); font-weight: var(--weight-semibold); color: var(--label-2); }
 .match-list, .venue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .match-list { gap: 0; overflow: hidden; }
 .match-list > li + li { background: linear-gradient(var(--separator), var(--separator)) right top / calc(100% - var(--space-4)) 1px no-repeat; }

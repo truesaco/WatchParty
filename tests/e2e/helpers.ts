@@ -20,11 +20,12 @@ function match(id: string, league_id: string, league_name: string, home_team: st
   return { id, league_id, league_name, home_team, away_team, home_badge: null, away_badge: null, kickoff_utc, status: 'NS', postponed: false, source: 'thesportsdb' };
 }
 
-// Server order: Featured first, then by name (D18). The client must not re-sort.
+// Server order: Featured first, then by name. The client re-sorts by distance only after a Near me tap (D25).
+// v2 has no coordinates on purpose (listed last when sorting by distance).
 export const VENUES = [
-  { venue_id: 'v1', name: 'La Cancha Social (Demo)', address: '123 Brickell Ave', city: 'Miami', phone: '305-555-0100', website: 'https://cancha.example/', is_demo: true, featured: true, sound_on: true, special: '2x1 pitchers during the match', notes: null },
-  { venue_id: 'v2', name: 'Calle Ocho Pub (Demo)', address: '8 SW 8th St', city: 'Miami', phone: null, website: null, is_demo: true, featured: false, sound_on: false, special: null, notes: null },
-  { venue_id: 'v3', name: 'Las Olas Taproom (Demo)', address: '500 E Las Olas Blvd', city: 'Fort Lauderdale', phone: null, website: null, is_demo: true, featured: false, sound_on: true, special: null, notes: null },
+  { venue_id: 'v1', name: 'La Cancha Social (Demo)', address: '123 Brickell Ave', city: 'Miami', phone: '305-555-0100', website: 'https://cancha.example/', is_demo: true, featured: true, sound_on: true, special: '2x1 pitchers during the match', notes: null, latitude: 25.7617, longitude: -80.1918 },
+  { venue_id: 'v2', name: 'Calle Ocho Pub (Demo)', address: '8 SW 8th St', city: 'Miami', phone: null, website: null, is_demo: true, featured: false, sound_on: false, special: null, notes: null, latitude: null, longitude: null },
+  { venue_id: 'v3', name: 'Las Olas Taproom (Demo)', address: '500 E Las Olas Blvd', city: 'Fort Lauderdale', phone: null, website: null, is_demo: true, featured: false, sound_on: true, special: null, notes: null, latitude: 26.119, longitude: -80.1437 },
 ];
 
 export function fakeJwt(sub: string, method: 'oauth' | 'password'): string {
