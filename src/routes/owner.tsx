@@ -36,26 +36,27 @@ function networkKey(e: { message?: string }): string {
 function CreateVenue({ userId, onCreated }: { userId: string; onCreated: (v: Venue) => void }) {
   useLang();
   const [f, setF] = useState({ name: '', address: '', city: '', phone: '', website: '', lat: '', lng: '' });
-  const [manual, setManual] = useState(false); // geocoding failed: show the latitude/longitude fallback (D25)
+  const [saved, setSaved] = useState<Venue | null>(null); // venue is saved; geocoding failed, so ask for coordinates (D25)
   const [geoNote, setGeoNote] = useState<string | null>(null);
   const [sound, setSound] = useState(true);
   const [errors, setErrors] = useState<Partial<Record<'name' | 'address' | 'city' | 'website' | 'lat' | 'lng', string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const online = useOnline();
-  const firstManual = useRef(true);
-  useEffect(() => {
-    if (manual && firstManual.current) refs.lat.current?.focus(); // lead the owner to the fallback fields
-    firstManual.current = !manual;
-  }, [manual]);
   const refs = { name: useRef<HTMLInputElement>(null), address: useRef<HTMLInputElement>(null), city: useRef<HTMLInputElement>(null), website: useRef<HTMLInputElement>(null), lat: useRef<HTMLInputElement>(null), lng: useRef<HTMLInputElement>(null) };
+  useEffect(() => {
+    if (saved) refs.lat.current?.focus(); // lead the owner to the fallback fields
+  }, [saved]);
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }));
-  // Changing the address or city starts over: look it up again on the next save.
-  const setAddr = (k: 'address' | 'city') => (v: string) => {
-    setManual(false);
-    set(k)(v);
+
+  const done = (v: Venue) => {
+    refreshProfile(); // the insert promoted this profile to owner
+    announce(t('owner.created'));
+    onCreated(v);
   };
 
+  // The profile becomes 'owner' only AFTER the first venue insert (DB trigger), and /api/geocode is owner/admin
+  // only. So: insert first, then geocode, then update the new row with the coordinates.
   async function submit(e: Event) {
     e.preventDefault();
     setFormError(null);
@@ -64,34 +65,12 @@ function CreateVenue({ userId, onCreated }: { userId: string; onCreated: (v: Ven
     if (!f.address.trim()) next.address = t('owner.err.address');
     if (f.city.trim().length < 2) next.city = t('owner.err.city');
     if (f.website.trim() && !isHttpUrl(f.website.trim())) next.website = t('owner.err.website');
-    const latTxt = f.lat.trim();
-    const lngTxt = f.lng.trim();
-    let coords: { lat: number; lng: number } | null = null;
-    if (manual && (latTxt || lngTxt)) {
-      const lat = parseCoordinate(latTxt, 24, 31);
-      const lng = parseCoordinate(lngTxt, -88, -79.5);
-      if (lat == null) next.lat = t(latTxt ? 'owner.geo.err.lat' : 'owner.geo.err.both');
-      if (lng == null) next.lng = t(lngTxt ? 'owner.geo.err.lng' : 'owner.geo.err.both');
-      if (lat != null && lng != null) coords = { lat, lng };
-    }
     setErrors(next);
-    const first = (['name', 'address', 'city', 'website', 'lat', 'lng'] as const).find((k) => next[k]);
+    const first = (['name', 'address', 'city', 'website'] as const).find((k) => next[k]);
     if (first) return refs[first].current?.focus();
     if (!isOnline()) return setFormError('owner.offline');
     setBusy(true);
     try {
-      // One lookup per save, only when we have no coordinates yet. A manual entry (or an empty retry) skips it.
-      if (!coords && !manual) {
-        setGeoNote(t('owner.geo.finding'));
-        const g = await geocodeAddress(f.address.trim(), f.city.trim());
-        setGeoNote(null);
-        if (g) coords = g;
-        else {
-          setManual(true);
-          setBusy(false);
-          return;
-        }
-      }
       const { data, error } = await supabase
         .from('venues')
         .insert({
@@ -102,22 +81,75 @@ function CreateVenue({ userId, onCreated }: { userId: string; onCreated: (v: Ven
           phone: f.phone.trim() || null,
           website: f.website.trim() || null,
           sound_default: sound,
-          latitude: coords?.lat ?? null,
-          longitude: coords?.lng ?? null,
         })
         .select(VENUE_COLUMNS)
         .single();
-      if (error || !data) setFormError(networkKey(error ?? {}));
-      else {
-        refreshProfile(); // the insert promoted this profile to owner
-        announce(t('owner.created'));
-        onCreated(data as Venue);
+      if (error || !data) return setFormError(networkKey(error ?? {}));
+      const venue = data as Venue;
+      setGeoNote(t('owner.geo.finding'));
+      const g = await geocodeAddress(f.address.trim(), f.city.trim());
+      setGeoNote(null);
+      if (g) {
+        const { error: upErr } = await supabase.from('venues').update({ latitude: g.lat, longitude: g.lng }).eq('id', venue.id);
+        if (!upErr) return done(venue);
       }
+      setSaved(venue); // not found or failed: manual fallback for the saved venue
+    } catch {
+      setFormError('err.network');
+    } finally {
+      setGeoNote(null);
+      setBusy(false);
+    }
+  }
+
+  async function saveCoords(e: Event) {
+    e.preventDefault();
+    if (!saved) return;
+    const latTxt = f.lat.trim();
+    const lngTxt = f.lng.trim();
+    const next: typeof errors = {};
+    const lat = parseCoordinate(latTxt, 24, 31);
+    const lng = parseCoordinate(lngTxt, -88, -79.5);
+    if (lat == null) next.lat = t(latTxt ? 'owner.geo.err.lat' : 'owner.geo.err.both');
+    if (lng == null) next.lng = t(lngTxt ? 'owner.geo.err.lng' : 'owner.geo.err.both');
+    setErrors(next);
+    if (lat == null || lng == null) return refs[lat == null ? 'lat' : 'lng'].current?.focus();
+    setFormError(null);
+    setBusy(true);
+    try {
+      const { error } = await supabase.from('venues').update({ latitude: lat, longitude: lng }).eq('id', saved.id);
+      if (error) setFormError(networkKey(error));
+      else done(saved);
     } catch {
       setFormError('err.network');
     } finally {
       setBusy(false);
     }
+  }
+
+  if (saved) {
+    return (
+      <Page title={t('owner.create.title')}>
+        <p class="banner banner--warn" role="status">
+          {t('owner.geo.manual')}
+        </p>
+        <form class="stack" onSubmit={saveCoords} noValidate>
+          {formError && (
+            <div class="form-error" role="alert">
+              <p>{t(formError)}</p>
+            </div>
+          )}
+          <TextField id="v-lat" label={t('owner.field.lat')} inputMode="text" hint={t('owner.geo.hint')} value={f.lat} onInput={set('lat')} error={errors.lat} inputRef={refs.lat} />
+          <TextField id="v-lng" label={t('owner.field.lng')} inputMode="text" value={f.lng} onInput={set('lng')} error={errors.lng} inputRef={refs.lng} />
+          <button type="submit" class="btn btn--primary btn--block" aria-busy={busy} disabled={busy}>
+            {busy ? t('status.saving') : t('owner.geo.save')}
+          </button>
+          <button type="button" class="btn btn--secondary btn--block" disabled={busy} onClick={() => done(saved)}>
+            {t('owner.geo.skip')}
+          </button>
+        </form>
+      </Page>
+    );
   }
 
   return (
@@ -136,22 +168,13 @@ function CreateVenue({ userId, onCreated }: { userId: string; onCreated: (v: Ven
           </div>
         )}
         <TextField id="v-name" label={t('owner.field.name')} autoComplete="organization" value={f.name} onInput={set('name')} error={errors.name} inputRef={refs.name} />
-        <TextField id="v-address" label={t('owner.field.address')} autoComplete="street-address" value={f.address} onInput={setAddr('address')} error={errors.address} inputRef={refs.address} />
-        <TextField id="v-city" label={t('owner.field.city')} autoComplete="address-level2" list="v-cities" value={f.city} onInput={setAddr('city')} error={errors.city} inputRef={refs.city} />
+        <TextField id="v-address" label={t('owner.field.address')} autoComplete="street-address" value={f.address} onInput={set('address')} error={errors.address} inputRef={refs.address} />
+        <TextField id="v-city" label={t('owner.field.city')} autoComplete="address-level2" list="v-cities" value={f.city} onInput={set('city')} error={errors.city} inputRef={refs.city} />
         <datalist id="v-cities">
           {SOUTH_FLORIDA_CITIES.map((c) => (
             <option key={c} value={c} />
           ))}
         </datalist>
-        {manual && (
-          <div class="stack">
-            <p class="banner banner--warn" role="status">
-              {t('owner.geo.manual')}
-            </p>
-            <TextField id="v-lat" label={t('owner.field.lat')} inputMode="text" hint={t('owner.geo.hint')} value={f.lat} onInput={set('lat')} error={errors.lat} inputRef={refs.lat} />
-            <TextField id="v-lng" label={t('owner.field.lng')} inputMode="text" value={f.lng} onInput={set('lng')} error={errors.lng} inputRef={refs.lng} />
-          </div>
-        )}
         <TextField id="v-phone" label={t('owner.field.phone')} type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onInput={set('phone')} />
         <TextField id="v-website" label={t('owner.field.website')} type="url" inputMode="url" autoComplete="url" mailish value={f.website} onInput={set('website')} error={errors.website} inputRef={refs.website} />
         <div class="field">
