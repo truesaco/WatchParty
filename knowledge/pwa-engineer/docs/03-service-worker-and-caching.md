@@ -23,4 +23,5 @@ Retrieved: 2026-12-12
 | Network only | "no response is better than a possibly-outdated response" | all Supabase calls, including `rpc('venues_for_match')` (D15), auth, owner edits, `/api/agent/*`, admin RPCs |
 
 - Cache-first entries are "never refreshed until a new version of the service worker is installed" — version the cache name and delete old caches on `activate`.
+- Network only fits the auth routes (D22): `/auth/*` navigations carry one-time query parameters (reset `token_hash`, OAuth `code`), so they must never be answered from the precached shell or a cache. Note: this is our application of MDN's "no response is better than a possibly-outdated response". Workbox's `navigateFallbackDenylist` as the way to exclude them is **not sourced in this folder (to verify** against the Workbox docs and the installed vite-plugin-pwa version). See docs/04 §4.1.
 - Only cache `response.ok` responses; never cache responses that carry user-specific data for another user.

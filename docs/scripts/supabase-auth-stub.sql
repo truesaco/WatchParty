@@ -14,3 +14,11 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create function auth.role() returns text language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.role', true),''), current_user) $$;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+-- auth.identities: only the columns promote-admin.sql reads (Supabase has more, e.g. provider_id).
+create table auth.identities (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  provider text not null,                 -- 'email', 'google', ...
+  identity_data jsonb,                    -- includes "email"
+  created_at timestamptz default now()
+);

@@ -75,7 +75,7 @@ Heading "Reset your password", one email field, primary "Send reset link", link 
 
 ### 4.4 Reset password (`/auth/reset`, from the email link)
 
-Security ruling: reset uses a **`token_hash` link, not PKCE**. The email links to `/auth/reset?token_hash=…&type=recovery`. It works in any browser or app that opens the link (iPhone Mail → Safari, Gmail app, desktop), because nothing is stored in the browser that asked for the reset.
+Decided (security ruling, D22): reset uses a **`token_hash` link, not PKCE**. This is final, not an open question. The email links to `/auth/reset?token_hash=…&type=recovery`. It works in any browser or app that opens the link (iPhone Mail → Safari, Gmail app, desktop), because nothing is stored in the browser that asked for the reset.
 
 The page itself does nothing with the token on load. Email scanners only fetch the page, so they do not use up the link. Show: heading "Choose a new password", one new-password field with the hint "12 or more characters. A passphrase works.", primary "Save new password".
 
@@ -177,7 +177,7 @@ Rules: the message sits next to the field or form, in words (not colour alone), 
 | Anything else | Form-level | `err.generic` | |
 | Google cancelled | Back on Log in, form-level | `err.google.cancelled` | Return carries `error=access_denied` or similar **(to verify)**. Tone is neutral, not an error colour alone. Google keeps using PKCE through `/auth/callback`. |
 | Google failed (any other error or no session after return) | Back on Log in, form-level | `err.google.failed` | Offer to use email. |
-| Reset link expired, used, or invalid | `/auth/reset` in an expired state | `auth.reset.expired.title/.body` | Show an email field and "Send new link". Do not show the new-password form. |
+| Reset link expired, used, or invalid (`token_hash` missing, or `verifyOtp` fails on submit) | `/auth/reset` in an expired state | `auth.reset.expired.title/.body` | Show an email field and "Send new link". Do not show the new-password form. The link is only tested when the person submits, so the form shows first and this state replaces it after a failed submit. The sent message is the same neutral `auth.forgot.sent`. |
 | Session ended mid-task | Sheet over the screen | `err.session` | Keep drafts in memory. After login, return and continue. |
 
 **Forgot password rule (security): never reveal whether an email has an account.** Whatever the email, after a valid-looking address is submitted show the same sent message (`auth.forgot.sent`). The screen, the timing and the cooldown behave the same. A rate-limit error uses the generic `err.rate`. A Google-only account gets no special message.
@@ -241,7 +241,7 @@ Neutral Latin American Spanish, informal "tú", plain words. `{min}` is the mini
 | `auth.field.email.example` | name@example.com | nombre@ejemplo.com |
 | `auth.field.password` | Password | Contraseña |
 | `auth.field.newPassword` | New password | Contraseña nueva |
-| `auth.hint.passwordMin` | At least {min} characters. | Mínimo {min} caracteres. |
+| `auth.hint.passwordMin` | 12 or more characters. A passphrase works. | 12 caracteres o más. Una frase también sirve. |
 | `auth.showPassword` | Show password | Mostrar contraseña |
 
 ### Buttons and links
@@ -270,8 +270,8 @@ Neutral Latin American Spanish, informal "tú", plain words. `{min}` is the mini
 | `auth.forgot.intro` | Enter your email and we'll send you a link to choose a new password. | Escribe tu correo y te enviaremos un enlace para elegir una contraseña nueva. |
 | `auth.forgot.sent` | If an account exists for {email}, a reset link is on its way. Check your inbox and spam. | Si existe una cuenta con {email}, el enlace va en camino. Revisa tu bandeja de entrada y el correo no deseado. |
 | `auth.forgot.wait` | You can send it again in {seconds} seconds. | Puedes enviarlo de nuevo en {seconds} segundos. |
-| `auth.reset.done` | Password updated. You're logged in. | Contraseña actualizada. Ya iniciaste sesión. |
-| `auth.reset.expired.title` | This link has expired | Este enlace caducó |
+| `auth.reset.done` | Password updated. You're logged in. Other devices were logged out. | Contraseña actualizada. Ya iniciaste sesión. Se cerró la sesión en tus otros dispositivos. |
+| `auth.reset.expired.title` | This link has expired or was already used | Este enlace caducó o ya se usó |
 | `auth.reset.expired.body` | Reset links work once and expire after a while. Enter your email to get a new one. | Los enlaces funcionan una sola vez y caducan. Escribe tu correo para recibir uno nuevo. |
 
 ### Errors
@@ -281,11 +281,11 @@ Neutral Latin American Spanish, informal "tú", plain words. `{min}` is the mini
 | `err.email.required` | Enter your email. | Escribe tu correo. |
 | `err.email.invalid` | Enter a valid email, like name@example.com. | Escribe un correo válido, como nombre@ejemplo.com. |
 | `err.password.required` | Enter your password. | Escribe tu contraseña. |
-| `err.password.short` | Use at least {min} characters. | Usa al menos {min} caracteres. |
+| `err.password.short` | Use 12 or more characters. | Usa 12 caracteres o más. |
 | `err.password.weak` | Choose a stronger password. | Elige una contraseña más segura. |
 | `err.credentials` | Email or password is wrong. Try again, or reset your password. | El correo o la contraseña no son correctos. Inténtalo de nuevo o restablece tu contraseña. |
-| `err.exists` | This email already has an account. Log in instead. | Este correo ya tiene una cuenta. Inicia sesión. |
-| `err.offline` | You're offline. Logging in needs a connection. | Sin conexión. Para iniciar sesión necesitas internet. |
+| `err.signup.failed` | We couldn't create that account. If you already have one, log in or reset your password. | No pudimos crear esa cuenta. Si ya tienes una, inicia sesión o restablece tu contraseña. |
+| `err.offline` | You're offline. Signing in needs a connection. | Sin conexión. Para entrar a tu cuenta necesitas internet. |
 | `err.network` | Couldn't reach WatchParty. Check your connection and try again. | No pudimos conectar con WatchParty. Revisa tu conexión e inténtalo de nuevo. |
 | `err.rate` | Too many tries. Wait a minute, then try again. | Demasiados intentos. Espera un minuto e inténtalo de nuevo. |
 | `err.generic` | Something went wrong. Try again. | Algo salió mal. Inténtalo de nuevo. |
@@ -318,24 +318,30 @@ Neutral Latin American Spanish, informal "tú", plain words. `{min}` is the mini
 | `account.createVenue.title` | Create your venue | Crea tu local |
 | `account.createVenue.body` | List the matches you show and reach fans in your city. | Anuncia los partidos que pasas y llega a fans de tu ciudad. |
 | `account.admin` | Admin | Administración |
-
+| `account.signIn.title` | Ways you sign in | Cómo inicias sesión |
+| `account.signIn.password` | Password | Contraseña |
+| `account.signIn.google` | Google | Google |
+| `account.signIn.list` | {methods} (joined with ", ") | {methods} (unidos con ", ") |
+| `account.signIn.help` | Don't recognize one of these? Reset your password. | ¿No reconoces alguno? Restablece tu contraseña. |
 ## 9. Rules to keep
 
 1. Never reveal whether an email has an account on **Forgot password** (same message, same timing).
-2. On **Log in**, one message for a wrong password and an unknown email.
+2. On **Log in**, one message for a wrong password and an unknown email. On **Create account**, a neutral failure message that never says the email is taken.
 3. Never block browsing because of an auth state or error.
 4. Auth calls are network-only. No auth screen reads from a cache.
 5. `returnTo` is a same-origin path only.
 6. Never show owner or admin screens until the role is known. The server enforces access, the UI only follows.
 7. No secret in client code. The browser holds the URL and the publishable key only.
+8. Reset uses `token_hash`. The token is used only when the person submits the new password, then the query string is removed.
+9. No Google profile picture in v1. `display_name` is always plain text.
 
 ## 10. Open questions
 
 | For | Question |
 |---|---|
-| security-engineer | Minimum password length N (this doc uses 8, to confirm). Leaked-password check, if the plan allows it. |
-| security-engineer | **Identity linking:** if someone signs up with email + password and later uses Google with the same email (or the reverse), does Supabase link them or create two users? Linking to an unverified email can allow account takeover. With confirmation off, email ownership is not proven. Decide and tell UX which message to show. |
-| security-engineer | **Sign-up reveals existing emails** (`err.exists`) while confirmation is off. Accept for v1, or return a neutral message? Neutral would hide the problem from real users. |
-| security-engineer | After a password reset, should other sessions be signed out? PKCE vs `token_hash` for the reset link (section 4.4). |
-| frontend-engineer, qa-engineer | Google sign-in inside the **installed iPhone PWA** and on Android: does the return land back in the app or in the browser? Test on devices. |
+| security-engineer | Leaked-password check, if the plan allows it. |
+| frontend-engineer, qa-engineer | **(to verify)** Google sign-in (PKCE through `/auth/callback`) from the **installed iPhone PWA** and on Android: does the return land back in the app or in the browser, and does the PKCE verifier survive the round trip? Test on devices. |
+| frontend-engineer, qa-engineer | **(to verify)** The reset link (`token_hash`) from iPhone Mail, Gmail app and desktop: it should open and work in each. Check that a scanner fetching the page does not use the token. |
+
+Settled by security rulings (D22 wave 2): minimum password length 12, length only; neutral sign-up failure message; reset by `token_hash` with `signOut({ scope: 'others' })`; Google profile picture not shown; Supabase links Google to an existing account with the same email, so the "Ways you sign in" row lets people notice it.
 | Project lead | Terms and privacy links on Create account: none exist yet. Add the line once those pages exist. |
