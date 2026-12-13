@@ -18,7 +18,8 @@ description: WatchParty's installable PWA front end. Web app manifest, icons, Wo
 | App shell | precache, hashed file names |
 | `/api/matches*` | stale-while-revalidate, about 1 day |
 | `r2.thesportsdb.com` badges | cache-first, 30 days, max 200 entries |
-| Supabase auth, owner and admin data, `/api/agent/*` | **network-only, never cached** |
+| Supabase auth (`https://<ref>.supabase.co/auth/v1/*`), owner and admin data, `/api/agent/*` | **network-only, never cached** |
+| `/auth/*` navigations (login, signup, forgot, reset, callback; D22) | **network-only**, never the precached shell (`navigateFallbackDenylist: [/^\/auth\//]`, to verify). Offline: "You're offline. Signing in needs a connection." |
 
 Show "New version available – Reload" when a new service worker is waiting (deploys happen on Approve). `sw.js` is served `no-cache`.
 

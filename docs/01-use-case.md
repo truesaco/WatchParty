@@ -29,7 +29,7 @@ Fan:
 
 Bar owner:
 
-5. As an owner, I sign up with email (magic link or password) and create my venue. A new venue starts as `pending` until an admin approves it.
+5. As an owner, I sign up with email and a password, or with Google (D22), and create my venue. No invite and no email confirmation in v1. A new venue starts as `pending` until an admin approves it.
 6. As an owner, I search the upcoming-match list and tap **We're showing this**. Then I set sound on or off (default from my venue), the special and notes.
 7. As an owner, I can edit or remove my listings. I cannot see or edit other venues' private data.
 

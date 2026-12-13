@@ -42,7 +42,7 @@ Why this split:
 ├─ docs/adr/NNNN-*.md            ← architecture decision records (D15 → ADR 0001)
 ├─ index.html, src/              ← front end (Vite + a light framework, e.g. Preact/React/Svelte)
 │   ├─ lib/time.ts               ← UTC → America/New_York helpers (doc 02)
-│   ├─ lib/supabase.ts           ← createClient(PUBLIC_URL, PUBLISHABLE_KEY)
+│   ├─ lib/supabase.ts           ← createClient(VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY)
 │   ├─ routes/ (matches, match/:id, owner/*, admin/*, admin/agents)
 │   └─ sw.ts                     ← Workbox service worker (doc 04)
 ├─ public/ (manifest.webmanifest, icons/, screens/)
@@ -55,9 +55,10 @@ Why this split:
 │   │  agent-job-status.mts, agent-approve.mts
 │   └─ _shared/ (auth.ts, ratelimit.ts, github.ts, allowlist.ts, tsdb.ts)
 ├─ scripts/ (build-agents.mjs, scan-secrets.mjs, check-architecture.mjs)   ← run by npm run build
-├─ supabase/migrations/0001_init.sql    ← SQL from doc 03
-├─ supabase/migrations/0002_agent_console.sql  ← SQL from doc 06 §7
-├─ supabase/seed.sql                    ← "(Demo)" venues (D9)
+├─ supabase/migrations/20261212000000_auth_profiles_roles.sql  ← schema, roles, RLS (doc 03 summarises it)
+├─ supabase/migrations/20261212000001_agent_console.sql       ← doc 06 §7 tables
+├─ supabase/manual/promote-admin.sql     ← run by hand in the SQL editor: the only way to make an admin (D21, D22)
+├─ supabase/manual/seed-demo-venues.sql  ← "(Demo)" venues (D9), run by hand
 ├─ tests/ (unit, functions, rls, e2e, fixtures/tsdb)   ← doc 07
 └─ netlify.toml                         (no .github/workflows in v1, D17)
 ```
@@ -103,7 +104,7 @@ Why this split:
 3. The cards render, Featured first. Directions use address deep links (doc 03).
 
 **Owner lists a match**
-1. The owner signs in (Supabase Auth, email magic link) and creates a venue. The trigger forces `pending` and promotes the user's role to `owner`.
+1. The owner signs in (Supabase Auth: email + password or Continue with Google, D22, doc 08) and creates a venue. The trigger forces `pending` and promotes the user's role to `owner`.
 2. The owner picks a match from `matches` and does `insert into venue_matches`. RLS checks `owns_venue(venue_id)`.
 
 **Admin**
@@ -112,22 +113,29 @@ Why this split:
 
 ## 4. Environment variables
 
-Set in Netlify → Site configuration → Environment variables. Mark secrets as **secret** values and give them the **Functions** scope only, so they are not exposed to the build output.
+Set in Netlify → Site configuration → Environment variables. Give every variable an explicit **scope** and **deploy context**. Mark secrets as **secret** values and give them the **Functions** scope only, so they are not exposed to the build output.
 
-| Variable | Used by | Secret? | Notes |
-|---|---|---|---|
-| `PUBLIC_SUPABASE_URL` | browser + functions | no | The prefix depends on the bundler (`VITE_` for Vite). Only non-secret values may carry it. |
-| `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | browser | no | Anon / publishable key. RLS protects the data. |
-| `SUPABASE_SERVICE_ROLE_KEY` | functions | **yes** | Bypasses RLS. Used only by functions: `refresh-matches-background`, `deploy-succeeded`, `requireAdmin` (role lookup), the rate-limit counters and the agent functions. Never in the browser. |
-| `TSDB_KEY` | functions | no | `123` for now. A premium key later. |
-| `ANTHROPIC_API_KEY` | `agent-chat`, `agent-job-background` | **yes** | **Not set in v1 (D20).** When added: Production context only (D21). doc 06 |
-| `GITHUB_TOKEN` | agent-approve **only** | **yes** | One fine-grained PAT: this repo only, Contents read/write (D4). **Not set in v1 (D20).** When added: Production context only (D21). |
-| `GITHUB_REPO` | agent functions | no | `truesaco/WatchParty` |
-| `INTERNAL_JOB_SECRET` | `refresh-matches`, `agent-job-start` and their background functions | **yes** | Shared secret on the internal call that starts a background function |
+**Naming (D22):** the project keeps Vite's default prefix, `VITE_`. Vite exposes only `VITE_`-prefixed variables to client code (`import.meta.env`), so nothing else reaches the bundle. Do not set `envPrefix` in `vite.config` to anything broader (an empty value would expose every variable). The name `PUBLIC_` is not used.
 
-**Deploy contexts (D21):** `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` have a value only in **Production**. Deploy Previews and branch deploys get no value, so the Agent Console is off there and code on a branch can't spend Claude credits or push to `main`. `SUPABASE_SERVICE_ROLE_KEY` and the public Supabase values use the **staging** project's values outside Production. `INTERNAL_JOB_SECRET` has a different value in each context. No secret gets the Builds scope. (To verify: Netlify's setting for Deploy Previews of pull requests from forks; keep fork previews off or without secrets.)
+| Variable | Scope | Used by | Secret? | Notes |
+|---|---|---|---|---|
+| `VITE_SUPABASE_URL` | Builds; per context (staging values in Deploy Previews) | browser (inlined at build time) | no | Supabase project URL. Vite writes it into the bundle, so it is a public build input. A changed value needs a new deploy (counts toward D3). |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Builds; per context | browser (inlined at build time) | no | Publishable key only. Never the service-role or secret key. RLS protects the data. |
+| `SUPABASE_URL` | Functions; per context (same project as `VITE_SUPABASE_URL` in that context) | functions (`createClient`, doc 02 §5) | no | No prefix, so Vite never inlines it. No function needs the publishable key in v1. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Functions | functions | **yes** | Bypasses RLS. Used only by functions: `refresh-matches-background`, `deploy-succeeded`, `requireAdmin` (role lookup), the rate-limit counters and the agent functions. Never in the browser. |
+| `TSDB_KEY` | Functions | functions | no | `123` for now. A premium key later. |
+| `ANTHROPIC_API_KEY` | Functions; Production only | `agent-chat`, `agent-job-background` | **yes** | **Not set in v1 (D20).** When added: Production context only (D21). doc 06 |
+| `GITHUB_TOKEN` | Functions; Production only | agent-approve **only** | **yes** | One fine-grained PAT: this repo only, Contents read/write (D4). **Not set in v1 (D20).** When added: Production context only (D21). |
+| `GITHUB_REPO` | Functions | agent functions | no | `truesaco/WatchParty` |
+| `INTERNAL_JOB_SECRET` | Functions; per context | `refresh-matches`, `agent-job-start` and their background functions | **yes** | Shared secret on the internal call that starts a background function |
 
-**Rule:** a variable whose name carries the bundler's public prefix (`VITE_`, `PUBLIC_`, `NEXT_PUBLIC_` …) is compiled into JavaScript that anyone can read. Secrets must never carry one. `npm run build` runs a secret scan that fails the build if `dist/` contains `sk-ant-`, `github_pat_`, `ghp_` or the service-role JWT.
+**Not in Netlify at all:** the Google OAuth client secret (D22). It lives only in the Supabase dashboard (Authentication → Providers → Google). It is not a Netlify variable, not under `VITE_` or `SUPABASE_`, and not in the repo. The Google client's authorized redirect URI is the Supabase callback (`https://<project-ref>.supabase.co/auth/v1/callback`), not our site. Set up the Google client once per Supabase project (production and staging).
+
+**What the browser gets (D22):** only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, inlined at build time. Email and password, Google and password reset all run through Supabase Auth from the browser with that key. The browser never holds the Google secret, the service-role key, `ANTHROPIC_API_KEY`, `GITHUB_TOKEN` or `INTERNAL_JOB_SECRET`.
+
+**Deploy contexts (D21):** `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` have a value only in **Production**. Deploy Previews and branch deploys get no value, so the Agent Console is off there and code on a branch can't spend Claude credits or push to `main`. `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and the `VITE_SUPABASE_*` values use the **staging** project's values outside Production. `INTERNAL_JOB_SECRET` has a different value in each context. No secret gets the Builds scope. (To verify: Netlify's setting for Deploy Previews of pull requests from forks; keep fork previews off or without secrets.)
+
+**Rule:** a variable whose name carries the bundler's public prefix (`VITE_` here; `NEXT_PUBLIC_` and others in other stacks) is compiled into JavaScript that anyone can read. Secrets must never carry one. `npm run build` runs a secret scan that fails the build if `dist/` contains `sk-ant-`, `github_pat_`, `ghp_`, `sb_secret_` or the service-role JWT. Changing any variable takes effect only on the next deploy, and a `VITE_` change is a deploy by itself (D3 budget).
 
 ## 5. Security headers (all pages)
 
@@ -135,10 +143,28 @@ Set in Netlify → Site configuration → Environment variables. Mark secrets as
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; img-src 'self' https://r2.thesportsdb.com https://*.supabase.co data:; connect-src 'self' https://*.supabase.co; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'"
+    # Content-Security-Policy is not set here: scripts/write-csp.mjs writes it per deploy context into dist/_headers (see "CSP per deploy context" below).
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Content-Type-Options = "nosniff"
     Permissions-Policy = "geolocation=(), camera=(), microphone=()"   # no location in v1 (D18)
+
+[[headers]]
+  for = "/auth/*"                     # reset and OAuth return pages (D22, §8)
+  [headers.values]
+    Cache-Control = "no-store"
+    Referrer-Policy = "no-referrer"
+```
+
+**Auth and the CSP (D22, security review 2026-12-12).** Google sign-in needs no CSP change: `signInWithOAuth` is a top-level navigation (site → `<project-ref>.supabase.co/auth/v1/authorize` → `accounts.google.com` → Supabase callback → our `/auth/*` page), and CSP has no directive that governs top-level navigation, so `connect-src` is not involved. `form-action 'self'` breaks nothing, because our auth forms never submit natively: they call `preventDefault()` and supabase-js `fetch`es the Auth API, which is `connect-src`. Every Auth call (`/auth/v1/signup`, `/token`, `/recover`, `/user`, `/logout`) goes to the one project host, so `connect-src` is now pinned to `https://<project-ref>.supabase.co` instead of `*.supabase.co`, which would let injected script send data to any attacker-owned Supabase project.
+
+Each deploy context therefore gets its own pinned host, generated at build time (below). Do not render Google profile pictures (`user_metadata.avatar_url`, `*.googleusercontent.com`) in v1: that keeps `img-src` unchanged and shares less personal data. The `/auth/*` block keeps reset and return pages out of every cache and stops them from sending a referrer. **To verify:** that Netlify applies path headers to SPA-rewritten routes (not sourced; see the test and fallback in `knowledge/netlify-engineer/docs/04-headers-csp-and-auth-routes.md`).
+
+**CSP per deploy context (D22, F5).** `connect-src` and `img-src` name one exact Supabase host per context: the production project in Production, the **staging** project in Deploy Previews and branch deploys (D21), and `http://127.0.0.1:54321` for a local `supabase start` stack. A static value cannot do that, so the build writes it. `scripts/write-csp.mjs` runs after `vite build` inside `npm run build`. It reads `VITE_SUPABASE_URL` (Builds scope, per context), accepts only `https://<project-ref>.supabase.co`, or `http://127.0.0.1:54321` on a local build outside Netlify, and fails the build otherwise. It writes `dist/_headers` with one `/*` block carrying the full CSP for that host. The CSP line is removed from `netlify.toml`, so one source sets it. The simplest option was chosen over `[context.deploy-preview]` header overrides, because that support is not sourced. **To verify after the first Deploy Preview:** `curl -sI` on the preview shows exactly one CSP with the staging host, and the `Referrer-Policy`, `X-Content-Type-Options` and `Permissions-Policy` headers from `netlify.toml` are still present (how `_headers` merges with `netlify.toml` is not sourced). `scripts/**`, `public/_headers` and `netlify.toml` are on the Agent Console deny-list (D6, D19), so agents cannot change the CSP.
+
+The policy the script writes (this line is the source of truth; `<supabase-host>` is the one host accepted above, for example `https://<project-ref>.supabase.co`):
+
+```
+Content-Security-Policy: default-src 'self'; img-src 'self' https://r2.thesportsdb.com <supabase-host> data:; connect-src 'self' <supabase-host>; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'
 ```
 
 There is deliberately no `manifest-src` or `worker-src`: both fall back to `default-src 'self'`, which allows our same-origin `/manifest.webmanifest` and `/sw.js`. **Don't tighten `default-src`** (for example to `'none'`) without adding `manifest-src 'self'; worker-src 'self'`, or installs and offline mode break. Keep the service worker an external file, never inline. (The CSP fallback rule is from the CSP spec; confirm in DevTools that no violations appear.)
@@ -166,3 +192,55 @@ Background functions return `202` immediately and **cannot return a body**. The 
 - **Deploy Previews** for every PR (Netlify default) should point at a **separate Supabase project** (staging), so test data never touches production. Netlify supports different variable values per deploy context. Previews and branch deploys never get `ANTHROPIC_API_KEY` or `GITHUB_TOKEN` (§4, D21).
 - `main` = production. Agent-approved commits land on `main` (doc 06), so the tests inside `npm run build` gate every deploy (D17). A failing build does not replace the live site.
 - Local development and the development session's test runs (D17): `netlify dev` (runs functions and redirects) plus `supabase start` (local Postgres and Auth in Docker), or plain Postgres with `docs/scripts/`. There is no GitHub Actions CI in v1.
+
+### Auth redirect URLs per deploy context (D22)
+
+Supabase Auth redirects only to URLs on its **Redirect URLs** allow-list. When `redirectTo` is missing or not allowed, Auth falls back to the site root if that is allowed, otherwise to the **Site URL** (Supabase docs, via `knowledge/security-engineer/docs/04-supabase-auth-password-oauth.md`). So a missing entry shows up as a login that lands on the home page instead of the reset or return page, with no error. The app builds `redirectTo` from `window.location.origin` plus the route (`/auth/reset` for password reset, `resetPasswordForEmail(email, { redirectTo })`; `/auth/callback` for `signInWithOAuth({ provider: 'google', options: { redirectTo } })`). Set these in each project under Authentication → URL Configuration.
+
+| Context | Supabase project | Site URL | Redirect URLs allow-list |
+|---|---|---|---|
+| Production (`main`) | production | `https://<production URL>` | **Exact URLs only:** `https://<production URL>/auth/reset` and `https://<production URL>/auth/callback`. No wildcard and **no localhost** (security-engineer ruling, D22). |
+| Deploy Previews and branch deploys | **staging** only | `https://<production URL>` (one value per project; previews rely on the wildcard, not on the Site URL) | `https://deploy-preview-*--<site>.netlify.app/**` (the `*` takes the PR number, which has no `.` or `/`; Netlify's preview URL pattern is **to verify**); `http://localhost:8888/**` (`netlify dev`); `http://localhost:5173/**` if Vite runs on its default port (to verify in `vite.config`) |
+| Local `supabase start` | local stack | the local dev origin | the same localhost entries, set in the local stack's auth config (to verify; the file belongs to supabase-engineer) |
+
+Rules for the allow-list:
+- **Exact URLs** for production routes. Supabase recommends "setting the exact redirect URL path for your site URL in production". Never `https://*.netlify.app/**` or any wildcard that covers other sites on the Netlify domain: a token sent to another site on the same domain is a sign-in hijack.
+- **Wildcard syntax (sourced):** `*` does not cross `.` or `/`, and `**` matches anything, including `.` and `/`. Use `*` for a single value such as the PR number. The `https://**--<site>.netlify.app/**` example in Supabase's docs is broader than we need, so we don't use it.
+- **No preview wildcard in the production project.** Preview wildcards exist only in the staging project (D21 keeps previews away from production data).
+- Test each entry with a real sign-up and reset in a Deploy Preview before relying on it.
+
+**Google sign-in per project:** Google's authorized redirect URI is each project's Supabase callback (`https://<project-ref>.supabase.co/auth/v1/callback`). Google's client ID and secret go into the matching project's Auth → Providers → Google page, and nowhere in Netlify (§4). Production and staging each need their own provider setup.
+
+## 8. Supabase Auth settings (D22, G9)
+
+Set in each Supabase project's dashboard (production and staging), under Authentication. Owner: security-engineer. Sources and quotes: `knowledge/security-engineer/docs/04-supabase-auth-password-oauth.md` (Supabase docs, retrieved 2026-12-13). Values marked **(to verify)** must be checked in the dashboard before launch.
+
+| Setting | v1 value | Why |
+|---|---|---|
+| Site URL and Redirect URLs | As in §7. Production project: **exact** production URLs only, with no wildcards and no `localhost` entries (local work uses staging or `supabase start`). | Supabase sends tokens only to allow-listed URLs. Supabase's docs recommend "the exact redirect URL path for your site URL in production". |
+| Email provider | On. Sign-up open (no invite). | D22 |
+| **Confirm email** | **Off** in v1 | D22. An accepted risk (see below). Turn it on before public launch. |
+| Minimum password length | **12** characters, with no rules about required character types | No MFA (D5) and no leaked-password check on Free, so length carries the weight. Supabase: "Anything less than 8 characters is not recommended." (NIST SP 800-63B-4 asks for 15 when the password is the only factor; to verify.) The UI says "12 or more characters, a passphrase works". |
+| Leaked-password protection (HaveIBeenPwned) | Off: Supabase lists it as "available on the Pro Plan and above" (**to verify** on our plan). Turn it on when the project upgrades. | Credential stuffing |
+| Google provider | On. Client ID and secret pasted **only** here (§4, §7). | D22 |
+| Manual identity linking | Off (the default, to verify) | We don't offer "link Google to my account" in v1 |
+| Custom SMTP | **Required for password reset.** Supabase's built-in email "will refuse to deliver messages to addresses that are not part of the project's team" and is "not meant for production use". Its SMTP password is entered only in the Supabase dashboard and is never in Netlify or the repo. | Without it, "Forgot password" silently sends nothing to real users. |
+| Auth rate limits | Keep the per-IP defaults for sign-up/sign-in (`/signup`, `/recover`, `/user`…) and for the token endpoint (password and refresh). Email sends: 30 per hour (the value the dashboard sets when custom SMTP is switched on). Keep the per-user password-reset window at its default or longer. Exact defaults: **to verify** (the docs page loads them from config). | IP limits apply to the real fan because the browser calls Supabase directly. Bar Wi-Fi puts many fans behind one IP, so don't lower the token-endpoint limit, which refreshes also use. |
+
+**Reset-password flow (token_hash, not PKCE).** "Forgot password" (`/auth/forgot`) calls `resetPasswordForEmail(email, { redirectTo: origin + '/auth/reset' })`. That call "doesn't reveal whether an account exists", so the UI always says "If that email has an account, we sent a link". The Reset Password email template links straight to our page with a token hash: `<site>/auth/reset?token_hash={{ .TokenHash }}&type=recovery`. Supabase documents this pattern for sign-up (`type=email`); the `recovery` variant and the right URL variable per project are **to verify**. When the user submits the form, `/auth/reset` calls `verifyOtp({ token_hash, type: 'recovery' })`, then `updateUser({ password })`, then `signOut({ scope: 'others' })` so other sessions lose their refresh tokens (to verify whether Supabase already does this on a password change). It then removes the query with `history.replaceState`. Why token_hash: it works in whichever browser opens the email (Mail → Safari, not the installed PWA), where a PKCE link fails without the code verifier. Also, an email scanner that only fetches the link does not use up the token, because nothing is verified until the page's script runs. The page is **network-only**: the service worker never caches `/auth/*` navigations or any `<project-ref>.supabase.co/auth/v1/*` response (doc 04, pwa-engineer). Offline it says a connection is needed. It gets the `/auth/*` headers in §5 and loads no third-party resources. If the reset finishes in Safari, the user logs in again in the PWA.
+
+**Google return (`/auth/callback`).** Create the browser client with `flowType: 'pkce'`, so the return URL carries a one-time `?code=` instead of tokens in the fragment. **To verify on an iPhone:** that the Google round trip started from the installed PWA comes back to the PWA and not to Safari, where the verifier is missing. If it doesn't, fall back to the default implicit flow for OAuth only and record that in doc 04.
+
+**Sign-up and login messages.** Login and forgot-password errors are neutral ("Email or password is wrong"; "If that email has an account…"). With confirmation off, sign-up for a registered email fails visibly, and that can't be hidden (to verify the exact response). For v1 we accept this, and the message is neutral and useful: "We couldn't create that account. If you already have one, log in or reset your password." Never "this email is taken by a Google account".
+
+**Identity linking (same email for password and Google).** Supabase "automatically links identities with the same email address to a single user". To stop pre-account takeover, "it removes any other unconfirmed identities linked to that user". With **Confirm email off**, password sign-ups are probably auto-confirmed (**to verify**), so that protection does not apply. Someone can sign up with another person's email and a password. If that person later uses Continue with Google, Google is linked to the same account and the attacker's password still works. Impact in v1: the shared account sees and edits that user's venues and listings. Mitigations now: (1) before promoting anyone to admin in the SQL editor (D21), check `auth.identities` for that user and refuse if there is an `email` identity the person didn't create; then have them reset the password, which sets a password only they know and (with the `signOut({ scope: 'others' })` above) ends other sessions. (2) The account screen lists "Ways you sign in" from `user.identities` (Password, Google), so a user can spot a password they never set and reset it. (3) Turn confirmation on before public launch.
+
+**Sessions in the browser.** supabase-js keeps the session (access and refresh token) in `localStorage`. Script running on our origin could read it, so XSS is the threat. For v1 that is acceptable, because the XSS defenses are in place: CSP `script-src 'self'`, owner and model text rendered as text or DOMPurify-sanitized (security-guardrails), no `innerHTML` with user data, and no third-party scripts. Log out calls `supabase.auth.signOut()`. Session time-boxing is a paid-plan setting (to verify) and is not used in v1.
+
+**Function auth rule.** See doc 06 §6 "Login gate". Every function that needs a user calls `getUser(token)` and reads `profiles.role` on every request.
+
+**Accepted risks of D22** (v1, the project lead accepted them on 2026-12-12):
+- *Unverified emails:* anyone can register any address, including the pre-account takeover above. Sign-up also reveals whether an email is already registered (to verify).
+- *Open sign-up:* anyone can get an `authenticated` token. RLS must never treat "signed in" as "trusted". Owner rights come only from `owns_venue`, and admin rights come only from `profiles.role`, which an `authenticated` user cannot change (doc 03).
+- *Spam venues and fake owners:* every new venue is forced to `pending` by `protect_venue_admin_columns` and is invisible to fans until an admin approves it. That limits the harm to the admin's review queue. Google display names and owner text are untrusted and are rendered as text.
+- Fixes for later (decisions.md Future improvements): Confirm email on before public launch, CAPTCHA on sign-up, sign-in and reset, and tighter sign-up rate limits.

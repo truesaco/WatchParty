@@ -171,14 +171,33 @@ The proposal is stored **server-side** (`agent_proposals` table: id, job_id, age
 ## 6. Security design
 
 ### Login gate
-- `/admin/*` routes are hidden in the UI for non-admins, but **the real gate is in every function**:
+- `/admin/*` routes are hidden in the UI for non-admins, but **the real gate is in every function**. The UI is advisory, the function decides.
+- **Function auth rule (D22).** Every Netlify Function that acts for a user checks the user **on every request** with `netlify/functions/_shared/auth.ts`:
+  1. Read `Authorization: Bearer <access token>` (the supabase-js session's `access_token`, sent by the browser). Missing or malformed → **401**.
+  2. Verify it with `supabaseAdmin.auth.getUser(token)`, which asks Supabase Auth and so also rejects deleted or banned users. **Never** use `getSession()` on the server ("must not be trusted"), and never decode the JWT without verifying it. Any `error` or no `user` → **401**.
+  3. Load `profiles.role` for `user.id` with the service-role client. Don't read the role from the JWT or from `user_metadata`, which the user can edit. No profile, or a DB error → **401** (fail closed; the caller has no usable account).
+  4. `requireAdmin` additionally requires `role === 'admin'`, else **403**. Don't cache the role between requests, so a demotion in the SQL editor takes effect immediately.
+  5. Every 401/403 (and every per-user response) sends `Cache-Control: no-store` and a generic JSON body (`{"error":"unauthorized"}` / `{"error":"forbidden"}`). No token, no Supabase error text.
   ```ts
-  // _shared/auth.ts
-  const jwt = req.headers.get('authorization')?.replace(/^Bearer /, '');
-  const { data: { user } } = await supabaseAdmin.auth.getUser(jwt);   // verified by Supabase Auth
-  const { data: p } = await supabaseAdmin.from('profiles').select('role').eq('id', user.id).single();
-  if (p?.role !== 'admin') throw new Response('Forbidden', { status: 403 });
+  // _shared/auth.ts  (supabaseAdmin = createClient(url, SERVICE_ROLE, { auth: { persistSession: false, autoRefreshToken: false } }))
+  const deny = (status: 401 | 403) => new Response(JSON.stringify({ error: status === 401 ? 'unauthorized' : 'forbidden' }),
+    { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  export async function requireUser(req: Request) {
+    const m = /^Bearer ([A-Za-z0-9._-]+)$/.exec(req.headers.get('authorization') ?? '');
+    if (!m) throw deny(401);
+    const { data, error } = await supabaseAdmin.auth.getUser(m[1]);          // verified by Supabase Auth
+    if (error || !data?.user) throw deny(401);
+    const { data: p, error: e2 } = await supabaseAdmin.from('profiles').select('role').eq('id', data.user.id).single();
+    if (e2 || !p) throw deny(401);                                            // fail closed: no usable account
+    return { user: data.user, role: p.role as 'fan' | 'owner' | 'admin' };
+  }
+  export async function requireAdmin(req: Request) {
+    const u = await requireUser(req);
+    if (u.role !== 'admin') throw deny(403);
+    return u;
+  }
   ```
+- **Exceptions (no user token):** `GET /api/matches` (public and CDN-cached; it must not read `Authorization` or vary by user); `refresh-matches` (scheduled) and `refresh-matches-background`, `agent-job-background` (started internally, they require `INTERNAL_JOB_SECRET`, compared in constant time, and return 401 without it); `deploy-succeeded` (Netlify event; how to verify its origin is **to verify**, D16). Every other function, now or later, uses `requireUser`/`requireAdmin`.
 - **No MFA in v1 (D5).** Future improvement: require Supabase Auth MFA (TOTP) and check that the token's `aal` claim is `aal2` before chat, jobs and approvals.
 - Tokens travel in the `Authorization` header, not cookies, so classic CSRF does not apply. Still, reject cross-origin requests by checking `Origin`.
 
@@ -208,7 +227,7 @@ function checkPath(p: string) {
 }
 ```
 
-Other content checks: at most 20 files per proposal and 200 KB per file; UTF-8 text only; reject content matching secret patterns (`sk-ant-`, `github_pat_`, `ghp_`, `eyJhbGciOi…` JWTs, `SUPABASE_SERVICE_ROLE`), and reject any `VITE_`/`PUBLIC_` variable whose name suggests a secret.
+Other content checks: at most 20 files per proposal and 200 KB per file; UTF-8 text only; reject content matching secret patterns (`sk-ant-`, `github_pat_`, `ghp_`, `sb_secret_`, `eyJhbGciOi…` JWTs, `SUPABASE_SERVICE_ROLE`), and reject any `VITE_`/`PUBLIC_` variable whose name suggests a secret.
 
 The key idea is that **agents can never change the code that enforces these rules** (`netlify/**`), the agent definitions (`.claude/**`) or the build and deploy config.
 
@@ -216,7 +235,7 @@ The key idea is that **agents can never change the code that enforces these rule
 - `ANTHROPIC_API_KEY`, `GITHUB_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY` and `INTERNAL_JOB_SECRET` exist only as Netlify environment variables scoped to **Functions** and marked secret.
 - `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` are set in the **Production** context only (D21). Deploy Previews and branch deploys don't have them, so the console is off there. In v1 they aren't set at all (D20).
 - The browser receives agent names and personalities, streamed text, diffs and statuses. Never system prompts, tokens or raw API errors (log them server-side and return a generic message).
-- CI greps `dist/` for key patterns (doc 05 §4).
+- `npm run build` scans `dist/` for key patterns and fails the build on a hit (doc 05 §4; no CI in v1, D17).
 
 ### v1: chat, jobs and Approve are off until the keys are added (D20)
 v1 ships with no `ANTHROPIC_API_KEY` and no `GITHUB_TOKEN`. Every agent function still runs `requireAdmin` first, so strangers get 401/403 as usual. Then:
@@ -347,3 +366,4 @@ revoke execute on function public.admin_set_credits_over_80 from public, anon;
 - [ ] `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` set in the Production context only when they're added (D21).
 - [ ] Allow-list unit tests cover traversal (`../`, `%2e%2e`, absolute paths, `netlify/functions/agent-approve.mts`, `.github/workflows/x.yml`) and the D19 entries (`docs/decisions.md`, `docs/scripts/check-thesportsdb.sh`).
 - [ ] Secret scan of `dist/` inside `npm run build`, so a hit fails the Netlify build (no GitHub Actions CI in v1, D17).
+- [ ] Auth (D22): the full auth build checklist, including the shared `requireUser`/`requireAdmin`, the Supabase settings, env vars, redirect URLs and custom SMTP, is in doc 07 §4 "Auth build checklist". Console-specific: every `/api/agent/*` function passes the 401/403 matrix in doc 07 §2, and a missing profile returns 401.

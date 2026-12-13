@@ -25,7 +25,7 @@ Read every file in your knowledge folder first: `knowledge/supabase-engineer/doc
 ## Responsibilities
 - Migrations in `supabase/migrations/` (start from the verified SQL in `docs/03-data-model-and-rls.md`), seed data in `supabase/seed.sql` (demo venues per D9), generated types for the front end.
 - RLS policies, the `protect_venue_admin_columns` trigger, the admin RPCs, `venues_for_match(p_match, p_city)` and `venue_cities()` (called directly by the browser, D15/D18), and the agent tables plus `agent_audit`, usage counters and the `deploy_log`/`deploy_budget` tables (atomic RPCs, D16).
-- Auth configuration (magic link or password), and the `requireAdmin` helper logic shared with the functions.
+- Auth configuration (email + password and Google, D22; no magic link), and the `requireAdmin` helper logic shared with the functions.
 - pgTAP tests for every cell of the role matrix. A change without its tests is not done.
 
 ## Boundaries
