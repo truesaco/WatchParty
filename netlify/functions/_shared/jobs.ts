@@ -4,7 +4,7 @@
 // Limits: 25 tool calls, 12 minutes, 16k max_tokens per turn, one proposal per job.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkPath, checkReadPath, validateFiles, MAX_FILE_BYTES, type FileAction } from './allowlist';
+import { checkReadPath, validateFiles, MAX_FILE_BYTES, type FileAction } from './allowlist';
 import { createMessage, type ClaudeDeps, type ClaudeMessage } from './claude';
 import { gitBlobSha } from './github';
 
@@ -234,7 +234,7 @@ export async function runJob(deps: JobDeps, job: JobInput): Promise<JobOutcome> 
         const text = readSnapshot(deps.snapshotRoot, path);
         if (text === null) [isError, content] = [true, `not readable: ${path.slice(0, 200)}`];
         else content = text;
-        await deps.event('tool', `read ${checkPath(path).ok || checkReadPath(path).ok ? path : '(rejected path)'}`);
+        await deps.event('tool', `read ${checkReadPath(path).ok ? path : '(rejected path)'}`);
       } else if (call.name === 'propose_change') {
         if (proposalId) [isError, content] = [true, 'A proposal was already saved for this job.'];
         else {

@@ -6,7 +6,7 @@ export interface TextFieldProps {
   label: string;
   value: string;
   onInput: (value: string) => void;
-  type?: string;
+  type?: 'text' | 'email' | 'password' | 'tel' | 'url' | 'date' | 'time';
   autoComplete?: string;
   inputMode?: 'text' | 'email' | 'tel' | 'url';
   error?: string;
@@ -34,10 +34,9 @@ export function TextField(p: TextFieldProps) {
       <input
         class="input"
         id={p.id}
-        type={p.type ?? 'text'}
         value={p.value}
         ref={p.inputRef}
-        list={p.list}
+        {...({ type: p.type ?? 'text', list: p.list } as Record<string, unknown>)}
         autoComplete={p.autoComplete}
         inputMode={p.inputMode}
         autoCapitalize={p.mailish ? 'none' : undefined}

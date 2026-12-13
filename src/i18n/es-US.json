@@ -321,5 +321,12 @@
   "resources.demo.title": "Locales de demostración",
   "resources.demo.body": "Los locales marcados como Demo son ejemplos inventados, no negocios reales.",
   "resources.help.title": "Ayuda",
-  "resources.help.body": "¿Preguntas? Escríbenos."
+  "resources.help.body": "¿Preguntas? Escríbenos.",
+
+  "match.title": "{home} vs {away}",
+  "owner.btn.edit": "Editar",
+  "owner.btn.edit.label": "Editar {home} vs {away}",
+  "admin.owner.name": "Dueño: {name}",
+  "admin.matches.empty": "Aún no hay partidos próximos agregados a mano.",
+  "admin.tabs.label": "Secciones de administración"
 }

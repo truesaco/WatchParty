@@ -22,6 +22,7 @@ const NotFound = lazy(() => import('./routes/not-found'));
 export function App() {
   return (
     <LocationProvider>
+      <div class="app">
       <Header />
       <ErrorBoundary>
         <Router>
@@ -43,6 +44,7 @@ export function App() {
         </Router>
       </ErrorBoundary>
       <Footer />
+      </div>
     </LocationProvider>
   );
 }

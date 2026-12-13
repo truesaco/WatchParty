@@ -321,5 +321,12 @@
   "resources.demo.title": "Demo venues",
   "resources.demo.body": "Venues marked Demo are made-up examples, not real businesses.",
   "resources.help.title": "Help",
-  "resources.help.body": "Questions? Contact us."
+  "resources.help.body": "Questions? Contact us.",
+
+  "match.title": "{home} vs {away}",
+  "owner.btn.edit": "Edit",
+  "owner.btn.edit.label": "Edit {home} vs {away}",
+  "admin.owner.name": "Owner: {name}",
+  "admin.matches.empty": "No upcoming matches added by hand yet.",
+  "admin.tabs.label": "Admin sections"
 }
