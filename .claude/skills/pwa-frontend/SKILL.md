@@ -6,7 +6,7 @@ description: WatchParty's installable PWA front end. Web app manifest, icons, Wo
 # PWA front end (details: `docs/04-pwa-installability.md`)
 
 ## Installability
-- HTTPS + `manifest.webmanifest` (`name`, `short_name`, `start_url: "/?source=pwa"`, `scope: "/"`, `display: "standalone"`, theme and background color, icons **192, 512 and maskable 512**, screenshots for the richer Android dialog) + a registered service worker.
+- HTTPS + `manifest.webmanifest` (`name`, `short_name`, `start_url: "/"`, `scope: "/"`, `display: "standalone"`, theme and background color, icons **192, 512 and maskable 512**; screenshots for the richer Android dialog are a pre-launch to-do) + a registered service worker.
 - iOS: `<link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png">`, `viewport-fit=cover`, pad with `env(safe-area-inset-*)`.
 - Android: catch `beforeinstallprompt`, `preventDefault()`, show our own button later.
 - **iOS has no install prompt**: show a one-time "Share → Add to Home Screen" hint. Never prompt on the first visit. Hide when `matchMedia('(display-mode: standalone)')` is true.

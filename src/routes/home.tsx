@@ -8,6 +8,7 @@ import { useOnline } from '../components/online';
 import { Page } from '../components/Page';
 import { RetryButton, SkeletonList, StateBox } from '../components/States';
 import { t, useLang } from '../lib/i18n';
+import { InstallHint } from '../pwa/InstallHint';
 import { formatTime, groupByDay, type Locale } from '../lib/time';
 
 function MatchCard({ m, lang, day, league }: { m: Match; lang: Locale; day: string; league: string }) {
@@ -88,6 +89,7 @@ export default function Home() {
 
   return (
     <Page title={t('home.title')}>
+      <InstallHint />
       <p class="muted">{t('home.subtitle')}</p>
       <div class="chips" role="group" aria-label={t('home.league.label')}>
         {chip('', t('home.league.all'))}

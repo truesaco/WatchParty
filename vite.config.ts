@@ -9,31 +9,57 @@ export default defineConfig({
   plugins: [
     preact(),
 
-    // ===== PWA block: owned by pwa-engineer (Kai), finished in wave 3 (doc 04). =====
-    // Everything between these markers is a minimal stub. Keep the caching rules
-    // (doc 04 §4): never cache Supabase or /auth/*; /api/matches is stale-while-revalidate.
+    // ===== PWA block: owned by pwa-engineer (Kai), wave 3 (doc 04). =====
+    // Caching rules (doc 04 §4): never cache Supabase or /auth/*; /api/matches is stale-while-revalidate.
     VitePWA({
       strategies: 'generateSW',
       registerType: 'prompt',
       // CSP has script-src 'self' (doc 05 §5): no inline register script.
-      // The app registers the worker itself via `virtual:pwa-register` (wave 3).
+      // The app registers the worker itself via `virtual:pwa-register` (src/pwa/).
       injectRegister: false,
+      // public/ files (icons, offline.html) are copied by Vite; offline.html is precached below.
       manifest: {
-        name: 'WatchParty',
+        id: '/',
+        name: 'WatchParty \u2013 Soccer bars in South Florida',
         short_name: 'WatchParty',
-        description: 'Find a bar in South Florida showing your match.',
-        lang: 'en',
+        description: 'Find bars and restaurants in South Florida showing the match, with sound on or off and specials.',
+        lang: 'en-US',
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#000000',
-        theme_color: '#000000',
-        icons: [], // TODO(Kai, wave 3): 192/512 + maskable + apple-touch-icon
+        orientation: 'portrait',
+        background_color: '#0B1F14',
+        theme_color: '#0B1F14',
+        categories: ['sports', 'food', 'lifestyle'],
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+        shortcuts: [{ name: 'Bar owner dashboard', url: '/owner' }],
       },
       workbox: {
+        // Precache the app shell (hashed js/css, index.html, offline.html, manifest).
+        globPatterns: ['**/*.{js,css,html,webmanifest}'],
         navigateFallback: '/index.html',
+        // Auth and API navigations are never answered by the precached shell (doc 04 §4.1).
         navigateFallbackDenylist: [/^\/api\//, /^\/auth\//],
+        cleanupOutdatedCaches: true,
         runtimeCaching: [
+          {
+            // Full-page /auth/* loads: network only; offline falls back to the precached offline.html.
+            // Never read from or write to a cache. Handler code is serialized into sw.js: keep it self-contained.
+            urlPattern: ({ request, url }) => request.mode === 'navigate' && url.pathname.startsWith('/auth/'),
+            handler: 'NetworkOnly',
+            options: {
+              plugins: [
+                {
+                  handlerDidError: async () =>
+                    (await caches.match('/offline.html', { ignoreSearch: true })) ?? Response.error(),
+                },
+              ],
+            },
+          },
           {
             urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname === '/api/matches',
             handler: 'StaleWhileRevalidate',
@@ -48,6 +74,22 @@ export default defineConfig({
             urlPattern: ({ url }) =>
               url.hostname.endsWith('.supabase.co') || url.origin === 'http://127.0.0.1:54321',
             handler: 'NetworkOnly',
+          },
+          {
+            // Agent Console and any other function call besides /api/matches: never cached.
+            urlPattern: ({ sameOrigin, url }) =>
+              sameOrigin && url.pathname.startsWith('/api/') && url.pathname !== '/api/matches',
+            handler: 'NetworkOnly',
+          },
+          {
+            // Team badges: public, rarely change. Opaque (status 0) responses are fine for <img>.
+            urlPattern: ({ url }) => url.hostname === 'r2.thesportsdb.com',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'team-badges',
+              expiration: { maxEntries: 200, maxAgeSeconds: 30 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
           },
         ],
       },
