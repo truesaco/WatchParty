@@ -43,7 +43,7 @@ describe('Home', () => {
     expect(screen.getByText('3:00 PM ET')).toBeTruthy();
     expect(screen.getByText('8:30 PM ET')).toBeTruthy();
     expect(document.querySelector('time')!.getAttribute('datetime')).toBe('2027-03-06T20:00:00.000Z');
-    expect(screen.getByRole('link', { name: 'Find bars for Arsenal vs Chelsea, Sat, Mar 6 3:00 PM ET' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Arsenal\s*vs\s*Chelsea\s*3:00 PM ET\s*Find bars/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
   });
 

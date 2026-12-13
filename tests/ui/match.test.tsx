@@ -42,7 +42,7 @@ describe('Match page', () => {
     expect(await screen.findByText('Sun, Dec 13, 9:00 AM ET')).toBeTruthy();
 
     const dir = screen.getByRole('link', { name: 'Directions to La Cancha Social (Demo), opens Maps' });
-    expect(dir.getAttribute('href')).toBe('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('1 Main St, Miami'));
+    expect(dir.getAttribute('href')).toBe('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('1 Main St, Miami, FL'));
 
     // javascript: website is never rendered as a link; the https one is
     expect(screen.queryByRole('link', { name: 'Website of La Cancha Social (Demo), opens in a new tab' })).toBeNull();

@@ -11,19 +11,19 @@ import { t, useLang } from '../lib/i18n';
 import { InstallHint } from '../pwa/InstallHint';
 import { formatTime, groupByDay, type Locale } from '../lib/time';
 
-function MatchCard({ m, lang, day, league }: { m: Match; lang: Locale; day: string; league: string }) {
+function MatchCard({ m, lang, league }: { m: Match; lang: Locale; league: string }) {
   const time = formatTime(m.kickoff_utc, lang);
   const href = `/match/${encodeURIComponent(m.id)}${league ? `?league=${encodeURIComponent(league)}` : ''}`;
   return (
     <li>
       <article>
-        <a class="match-card" href={href} aria-label={t('home.cardLabel', { home: m.home_team, away: m.away_team, day, time })}>
+        <a class="match-card" href={href}>
           <div class="match-card__teams">
             <span class="match-card__team">
               <TeamBadge src={m.home_badge} />
               <span class="match-card__name">{m.home_team}</span>
             </span>
-            <span class="match-card__vs" aria-hidden="true">
+            <span class="match-card__vs">
               {t('home.vs')}
             </span>
             <span class="match-card__team">
@@ -126,7 +126,7 @@ export default function Home() {
                   <h3 class="day-heading">{label}</h3>
                   <ul class="match-list">
                     {g.items.map((m) => (
-                      <MatchCard key={m.id} m={m} lang={lang} day={label} league={selected} />
+                      <MatchCard key={m.id} m={m} lang={lang} league={selected} />
                     ))}
                   </ul>
                 </div>

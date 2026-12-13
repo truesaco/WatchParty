@@ -34,7 +34,7 @@ Doc 08 said bottom tabs; the brief fixes a header, so there is no bottom tab bar
 4. Results, grouped **league → day**. Each league: `<section aria-labelledby>` with `<h2>` league name; inside, each ET day: `<h3>` day heading and a `<ul>` of match cards. In a single-league view the same structure applies (one `<h2>`).
 5. Install hint (when due), then footer.
 
-**Match card** (`<li><article>`): the whole card is one link target ≥ 44 pt tall. Contents: home badge + name, "vs", away badge + name (`alt=""` badges, names printed), kickoff `<time>` with "ET", and a **Postponed** text tag when `postponed` (`home.postponed`, kickoff replaced by "Date to be confirmed", `home.tbc`). Link accessible name: "Find bars for {home} vs {away}, {day} {time} ET" (`home.cardLabel`). Visible text on the trailing edge: "Find bars" with a chevron (`home.findBars`). Badge fails to load: show the team name only (no broken image).
+**Match card** (`<li><article>`): the whole card is one link target ≥ 44 pt tall. Contents: home badge + name, "vs", away badge + name (`alt=""` badges, names printed), kickoff `<time>` with "ET", and a **Postponed** text tag when `postponed` (`home.postponed`, kickoff replaced by "Date to be confirmed", `home.tbc`). Link accessible name = its visible text, "{home} vs {away} {time} ET Find bars" (WCAG 2.5.3; the day comes from the `<h3>` above; `home.cardLabel` is unused). Visible text on the trailing edge: "Find bars" with a chevron (`home.findBars`). Badge fails to load: show the team name only (no broken image).
 
 **Directions in ≤ 3 taps:** launch → tap match (1) → tap Directions on the first bar (2).
 
@@ -142,7 +142,7 @@ Primary button "Submit for review" (`owner.btn.create`), bottom third; Cancel li
    - Hidden: **Hidden** + `owner.status.hidden.body` ("Your venue is hidden, so fans can't see it. Contact us to find out why.")
    - Demo venues show the **Demo** badge. Status is words, never colour only.
 2. `<h2>` "Your matches" (`owner.matches.title`), intro "Switch on the matches you're showing." Competition `<select>` (`home.league.label`, default All).
-3. List grouped by ET day (`<h3>`), one row per upcoming match: teams, kickoff `<time>` ET, and a toggle **We're showing this** (`<button role="switch" aria-checked>` named "We're showing {home} vs {away}", 44 pt).
+3. List grouped by ET day (`<h3>`), one row per upcoming match: teams, kickoff `<time>` ET, and a toggle **We're showing this** (`<button role="switch" aria-checked>` named "We're showing this: {home} vs {away}" (visible label + visually hidden match name, WCAG 2.5.3), 44 pt).
 4. Turning a toggle on expands that row in place (no sheet) with: **Sound** radio pair "Sound on / Sound off" (default = venue setting), **Special (optional)** textarea, counter "{count} of 280" (`aria-describedby`), the terms checkbox "We have the right to show this broadcast publicly." (`owner.terms`, required, error `owner.err.terms`), and **Save** (`owner.btn.save`). Save target ≥ 44 pt; status "Saved." (`owner.saved`, polite). Target time: ≤ 30 s from toggle to Save.
 5. Turning a saved listing off asks `owner.remove.title/body` ("Remove this match? Fans will no longer see your bar for it.") with **Remove** (destructive style, not primary) and **Keep it**; result "Removed from your list." Never remove without confirming.
 6. Quiet Featured card after the first listing: `owner.featured.card` ("Want to appear first? Featured spots are set up by WatchParty.") with link "See Featured" → `/for-bars`.

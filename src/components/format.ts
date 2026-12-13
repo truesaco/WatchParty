@@ -14,7 +14,7 @@ export function isHttpUrl(value: string | null | undefined): value is string {
 
 /** Google Maps directions link for a venue (docs/09 section 2). */
 export function directionsHref(address: string, city: string): string {
-  return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(`${address}, ${city}`);
+  return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(`${address}, ${city}, FL`);
 }
 
 /** Adds whole days to a "YYYY-MM-DD" key (calendar arithmetic at noon UTC, so DST never matters). */
