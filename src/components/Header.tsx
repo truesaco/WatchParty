@@ -4,6 +4,7 @@ import { useProfile, useSession } from '../lib/auth';
 import { t, useLang } from '../lib/i18n';
 import { ANNOUNCER_ID } from './announce';
 import { useOnline } from './online';
+import { LangToggle } from './Footer';
 import { useTheme } from '../lib/theme';
 
 type IconName = 'matches' | 'bars' | 'venue' | 'admin' | 'account';
@@ -50,21 +51,30 @@ function ThemeToggle() {
   );
 }
 
-/** Brand mark: a soccer ball on the gradient tile. Decorative; the wordmark next to it is the link text. */
+/** Brand mark (logo concept 4a, blue; source SVGs in public/brand/): a TV screen showing a pitch's halfway line
+ *  and centre circle. Decorative; the wordmark next to it is the link text. */
 function BrandMark() {
   return (
-    <svg class="brand__mark" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <svg class="brand__mark" width="34" height="34" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id="wp-grad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#3d7bff" />
-          <stop offset="0.52" stop-color="#8b5cff" />
-          <stop offset="1" stop-color="#ff6a3d" />
+        <linearGradient id="wp-tile" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#3D6BFF" />
+          <stop offset="1" stop-color="#2148E0" />
         </linearGradient>
+        <radialGradient id="wp-shine" cx="120" cy="40" r="420" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#fff" stop-opacity=".18" />
+          <stop offset="1" stop-color="#fff" stop-opacity="0" />
+        </radialGradient>
       </defs>
-      <rect width="32" height="32" rx="9" fill="url(#wp-grad)" />
-      <circle cx="16" cy="16" r="9.5" fill="#ffffff" />
-      <path d="M16 11.2l4 2.9-1.53 4.7h-4.94L12 14.1l4-2.9Z" fill="#0b1230" />
-      <path d="M16 6.5v4.7M20 14.1l4.6-1.5M18.47 18.8l2.8 3.9M13.53 18.8l-2.8 3.9M12 14.1l-4.6-1.5" stroke="#0b1230" stroke-width="1.4" stroke-linecap="round" fill="none" />
+      <rect width="512" height="512" rx="115" fill="url(#wp-tile)" />
+      <rect width="512" height="512" rx="115" fill="url(#wp-shine)" />
+      <rect x="112" y="144" width="288" height="188" rx="36" fill="#fff" fill-opacity=".12" stroke="#fff" stroke-width="26" />
+      <g stroke="#fff" stroke-width="18" fill="none" stroke-linecap="round">
+        <line x1="256" y1="150" x2="256" y2="326" />
+        <circle cx="256" cy="238" r="48" />
+      </g>
+      <circle cx="256" cy="238" r="18" fill="#fff" />
+      <rect x="206" y="362" width="100" height="24" rx="12" fill="#fff" />
     </svg>
   );
 }
@@ -89,6 +99,7 @@ export function Header() {
             <BrandMark />
             <span class="brand__word">{t('app.name')}</span>
           </a>
+          <LangToggle />
           <ThemeToggle />
           <nav class="nav" aria-label={t('nav.main')}>
             <NavLink icon="matches" href="/" current={path === '/' || path.startsWith('/match/')}>

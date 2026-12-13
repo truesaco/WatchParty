@@ -1,15 +1,17 @@
 import { setLang, t, useLang } from '../lib/i18n';
 import { CONTACT_HREF } from './contact';
 
+/** Language switch, shown in the header (next to Day/Night) so it is always visible. Short visible labels (EN / ES);
+ *  each button carries its language and a title with the full name. */
 export function LangToggle() {
   const lang = useLang();
   return (
-    <div class="segmented" role="group" aria-label={t('lang.label')}>
-      <button type="button" class="segmented__item" aria-pressed={lang === 'en'} lang="en" onClick={() => setLang('en')}>
-        {t('lang.en')}
+    <div class="segmented lang-switch" role="group" aria-label={t('lang.label')}>
+      <button type="button" class="segmented__item" aria-pressed={lang === 'en'} lang="en" title={t('lang.en')} onClick={() => setLang('en')}>
+        EN
       </button>
-      <button type="button" class="segmented__item" aria-pressed={lang === 'es-US'} lang="es-US" onClick={() => setLang('es-US')}>
-        {t('lang.es')}
+      <button type="button" class="segmented__item" aria-pressed={lang === 'es-US'} lang="es" title={t('lang.es')} onClick={() => setLang('es-US')}>
+        ES
       </button>
     </div>
   );
@@ -29,9 +31,6 @@ export function Footer() {
         <a href="https://www.thesportsdb.com" target="_blank" rel="noopener noreferrer" aria-label={t('footer.creditLabel')}>
           {t('footer.credit')}
         </a>
-      </div>
-      <div class="app-footer__credit">
-        <LangToggle />
       </div>
     </footer>
   );
