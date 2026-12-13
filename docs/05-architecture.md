@@ -74,14 +74,15 @@ Why this split:
   # It must sit in [build]: Netlify ignores it anywhere else.
   ignore    = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)docs' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)*.md' ':(exclude)knowledge' ':(exclude)supabase'"
 
+[build.environment]
+  NODE_VERSION = "22"
+
 [functions]
   node_bundler   = "esbuild"
   included_files = ["generated/agents.json", "src/**", "public/**", "docs/**", "tests/**", "index.html"]  # D4: source snapshot for agent jobs
 
-[[redirects]]                        # clean API paths
-  from = "/api/*"
-  to   = "/.netlify/functions/:splat"
-  status = 200
+# No /api/* redirect: each function that serves a public path declares `config.path` (matches.mts, agent-*).
+# No [[headers]] either: every header comes from dist/_headers (ADR 0002).
 
 [[redirects]]                        # SPA fallback
   from = "/*"
