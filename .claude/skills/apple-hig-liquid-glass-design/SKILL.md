@@ -18,7 +18,7 @@ This is a web app inspired by Apple's design language. Do not copy Apple's trade
 ## Liquid Glass visual system (tokens as CSS variables)
 - **Materials:** translucent layers for bars and sheets: `background: color-mix(in srgb, var(--surface) 62%, transparent); backdrop-filter: blur(24px) saturate(180%);` plus a 1 px inner highlight (`inset 0 1px 0 rgb(255 255 255 / .35)`) and a soft shadow for depth. **Content cards stay opaque** for legibility. Glass is for navigation and controls only.
 - **Fallback:** if `backdrop-filter` is unsupported, or `prefers-reduced-transparency: reduce` is set, use a solid surface.
-- **Color:** deep pitch-green brand (`#0B1F14`) with a vivid accent for Featured. Semantic tokens: `--label`, `--secondary-label`, `--surface`, `--fill`, `--accent`, `--featured`, `--danger`. Light and dark variants.
+- **Color:** light airy wash (base `#EEF3FB`, sky/lilac/mint gradient) with a friendly blue accent (`#0A60E0`) and orange for Featured; modern neutral dark mode (`#0B0B0F`), no green brand. Semantic tokens: `--label`, `--secondary-label`, `--surface`, `--fill`, `--accent`, `--featured`, `--danger`. Light and dark variants.
 - **Type scale:** Large Title 34 / Title 22 / Headline 17 semibold / Body 17 / Callout 16 / Footnote 13. Use `rem` units so Dynamic Type and zoom work.
 - **Shape and space:** continuous-looking corners (16 px cards, 12 px controls, capsule chips), 8-pt spacing grid.
 - **Motion:** spring-like 200–350 ms transitions for sheets and tab changes. **No motion** under `prefers-reduced-motion`.

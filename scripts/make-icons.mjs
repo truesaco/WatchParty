@@ -1,11 +1,11 @@
-// Generates the PWA icons (football mark on #0B1F14) with no dependencies: node:zlib + a tiny PNG encoder.
+// Generates the PWA icons (football mark on #0A60E0 (accent blue)) with no dependencies: node:zlib + a tiny PNG encoder.
 // Run: node scripts/make-icons.mjs   (output is committed in public/icons/, so the build does not need it)
 import { deflateSync, crc32 } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BG = [0x0b, 0x1f, 0x14];
+const BG = [0x0a, 0x60, 0xe0];
 const BALL = [0xf5, 0xf5, 0xf0];
 const PATCH = [0x0b, 0x1f, 0x14];
 
