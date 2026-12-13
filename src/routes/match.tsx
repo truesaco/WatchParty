@@ -1,13 +1,15 @@
 // "/match/:id" Match header, city filter and the bars showing it (docs/09 section 2). Venues come straight from
-// supabase.rpc('venues_for_match') (D15), never cached, never re-sorted on the client.
+// supabase.rpc('venues_for_match') (D15), never cached. Only after a "Near me" tap (D25) are they re-sorted by
+// distance in the browser; the position lives in this component's state and goes nowhere.
 import { useLocation } from 'preact-iso';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { TeamBadge } from '../components/Badges';
 import { type Match, useMatches } from '../components/matchesData';
 import { useOnline } from '../components/online';
 import { Page } from '../components/Page';
 import { RetryButton, SkeletonList, StateBox } from '../components/States';
 import { VenueCard, type VenueRow } from '../components/VenueCard';
+import { type Coords, getPosition, sortByDistance } from '../lib/geo';
 import { t, useLang } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
 import { formatKickoff } from '../lib/time';
@@ -52,6 +54,28 @@ export default function MatchPage({ id }: { id: string }) {
   const [cities, setCities] = useState<string[]>([]);
   const [venues, setVenues] = useState<VenueState>({ status: 'loading' });
   const [nonce, setNonce] = useState(0);
+  const [near, setNear] = useState<'off' | 'loading' | 'on' | 'denied' | 'unavailable'>('off');
+  const [pos, setPos] = useState<Coords | null>(null);
+  const nearTap = useRef(0);
+
+  async function toggleNear() {
+    const tap = ++nearTap.current;
+    if (near === 'on' || near === 'loading') {
+      setPos(null);
+      setNear('off');
+      return;
+    }
+    setNear('loading'); // the browser asks for permission here, and only here
+    const r = await getPosition();
+    if (tap !== nearTap.current) return;
+    if (r.ok) {
+      setPos(r.coords);
+      setNear('on');
+    } else {
+      setPos(null);
+      setNear(r.reason === 'denied' ? 'denied' : 'unavailable');
+    }
+  }
 
   useEffect(() => {
     let live = true;
@@ -102,7 +126,11 @@ export default function MatchPage({ id }: { id: string }) {
   const title = match ? t('match.title', { home: match.home_team, away: match.away_team }) : t('common.loading');
   const back = query.league ? `/?league=${encodeURIComponent(query.league)}` : '/';
   const cityOptions = city && !cities.includes(city) ? [...cities, city] : cities;
-  const list = venues.status === 'ok' ? venues.venues : [];
+  const rows = venues.status === 'ok' ? venues.venues : [];
+  const list = useMemo(
+    () => (pos ? sortByDistance(rows, pos) : rows.map((v) => ({ ...v, miles: null as number | null }))),
+    [venues, pos],
+  );
   const count = list.length;
 
   return (
@@ -142,19 +170,30 @@ export default function MatchPage({ id }: { id: string }) {
       )}
 
       <h2 class="title">{t('match.barsTitle')}</h2>
-      <div class="field">
-        <label class="field__label" for="city">
-          {t('match.city.label')}
-        </label>
-        <select class="select" id="city" value={city} onChange={(e) => setCity((e.currentTarget as HTMLSelectElement).value)}>
-          <option value="">{t('match.city.all')}</option>
-          {cityOptions.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+      <div class="near-row">
+        <div class="field">
+          <label class="field__label" for="city">
+            {t('match.city.label')}
+          </label>
+          <select class="select" id="city" value={city} onChange={(e) => setCity((e.currentTarget as HTMLSelectElement).value)}>
+            <option value="">{t('match.city.all')}</option>
+            {cityOptions.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button type="button" class="chip" aria-pressed={near === 'on'} aria-busy={near === 'loading'} onClick={toggleNear}>
+          {t('match.near.btn')}
+        </button>
       </div>
+      <p class="footnote" role="status" aria-live="polite" id="near-status">
+        {near === 'loading' && t('match.near.loading')}
+        {near === 'on' && t('match.near.on')}
+        {near === 'denied' && t('match.near.denied')}
+        {near === 'unavailable' && t('match.near.unavailable')}
+      </p>
 
       {venues.status === 'loading' && <SkeletonList count={3} />}
       {venues.status === 'error' && (
@@ -185,10 +224,11 @@ export default function MatchPage({ id }: { id: string }) {
       {count > 0 && (
         <ul class="venue-list">
           {list.map((v) => (
-            <VenueCard key={v.venue_id} v={v} />
+            <VenueCard key={v.venue_id} v={v} miles={v.miles} />
           ))}
         </ul>
       )}
+      {near === 'on' && count > 0 && <p class="footnote">{t('owner.geo.attribution')}</p>}
       {list.some((v) => v.is_demo) && <p class="footnote">{t('venue.demo.note')}</p>}
       {count > 0 && <a href="/for-bars">{t('match.empty.cta')}</a>}
     </Page>

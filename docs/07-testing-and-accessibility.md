@@ -130,7 +130,7 @@ Use a unique email per test (`e2e-<timestamp>-<n>@example.com`) so runs do not c
 - Agent jobs make **no** GitHub requests (D4). Assert that the job loop never reads `GITHUB_TOKEN`.
 
 **E2E journeys (Playwright, mobile):**
-1. Fan: open `/` → sees matches grouped by Eastern day → filters to La Liga → opens a match → picks the city "Miami" (D18) → Featured venue is first, the rest by name, and no Doral venue shows → the Directions link's `destination=` is the encoded address. No geolocation prompt appears.
+1. Fan: open `/` → sees matches grouped by Eastern day → filters to La Liga → opens a match → picks the city "Miami" → Featured venue is first, the rest by name, and no Doral venue shows → the Directions link's `destination=` is the encoded address. No geolocation prompt appears on load; it appears only after tapping "Near me" (D25).
 2. Owner: sign up with email and a password of 12 or more characters (local Supabase, confirmation off, so the person is signed in at once; no mail step, D22) → create a venue (status pending, hidden from fans) → admin approves → owner lists a match with sound off and a special → the fan sees "Sound off" and the special.
 3. Offline: load `/`, then `context.setOffline(true)`, reload → the cached match list still renders, with an offline badge.
 4. PWA metadata: fetch `/manifest.webmanifest` and assert `display`, `start_url`, and 192/512 icons. Assert `navigator.serviceWorker.controller` is set after reload.
@@ -147,13 +147,13 @@ The audience includes older fans, bright sunlight outdoors, one-handed use in a 
 - Kickoff is a `<time datetime="…Z">` with full text: "Sun, Dec 13, 9:00 AM EST".
 - **Sound on/off and Featured are never conveyed by colour or icon alone.** Use a text label ("Sound on", "Featured") plus an icon with `aria-hidden="true"`.
 - Team badges: `alt=""` when the team name is printed next to it (decorative). Otherwise `alt="Arsenal crest"`.
-- No distances in v1 (D18). Show the city and the address as text.
+- Distances appear only after a "Near me" tap (D25, miles); otherwise show the city and the address as text.
 - Links say where they go: "Directions to The Pub, opens Maps", not "Click here".
 
 **Interaction**
 - Touch targets at least **44×44 CSS px** for primary buttons. WCAG 2.2's 2.5.8 minimum is 24×24, but 44 suits use in a bar.
 - Visible focus rings (`:focus-visible`), logical tab order, and focus moves to the new screen's heading on route change. Announce route changes with an `aria-live="polite"` region.
-- The city picker is a real labelled control (`<select>` or a list of buttons with `aria-pressed`). v1 never asks for location (D18).
+- The city picker is a real labelled control (`<select>` or a list of buttons with `aria-pressed`). Location is asked only after tapping "Near me" (D25).
 - Forms (owner dashboard): every input has a `<label>`; errors are linked with `aria-describedby` and announced; autofill attributes are set (`autocomplete="email"`, `tel`, `street-address`).
 - Toggles (sound on/off) are real `<button aria-pressed>` or `<input type="checkbox">` with labels, not clickable `div`s.
 - The agent chat log is `role="log"` with `aria-live="polite"`. Streaming text is announced in sentence-sized chunks, not token by token.
@@ -218,7 +218,7 @@ Run in the development session (D17). `npm run build` green (159 Vitest tests, s
 
 | Item | Status |
 |---|---|
-| Fan journey (ET times, Featured first, Demo, sound, special, Maps link, city filter, no geolocation) | Pass (e2e `fan.spec.ts`) |
+| Fan journey (ET times, Featured first, Demo, sound, special, Maps link, city filter, no geolocation on load, D25) | Pass (e2e `fan.spec.ts`) |
 | No horizontal overflow at 320 px; nav and primary targets >= 44 px | Pass |
 | Auth forms and Google button; fan sees no Admin or My venue | Pass (`roles.spec.ts`) |
 | Owner dashboard; fan, password-admin and Google-admin on `/admin` | Pass |

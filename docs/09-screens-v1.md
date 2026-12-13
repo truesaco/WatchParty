@@ -57,7 +57,7 @@ Doc 08 said bottom tabs; the brief fixes a header, so there is no bottom tab bar
 **Layout**
 1. Back link "All matches" (`match.back`, link to `/` keeping `?league`).
 2. `<h1>` "{home} vs {away}" with badges (`alt=""`), league name (text), kickoff `<time>` "Sun, Dec 13, 9:00 AM ET". Postponed tag if needed.
-3. `<h2>` "Bars showing this match" (`match.barsTitle`), then **City** `<select>` with visible `<label>` (`match.city.label`), default "All cities" (`match.city.all`), options from `rpc('venue_cities')`. No geolocation, no location prompt (D18). Selection kept in `?city=`. Changing it re-queries `rpc('venues_for_match', { p_match, p_city })` and announces the count in a status region ("3 bars", `match.count.*`). Select is in the top half but is not the primary action.
+3. `<h2>` "Bars showing this match" (`match.barsTitle`), then **City** `<select>` with visible `<label>` (`match.city.label`), default "All cities" (`match.city.all`), options from `rpc('venue_cities')`. No location prompt on load; "Near me" asks only after a tap (D25). Selection kept in `?city=`. Changing it re-queries `rpc('venues_for_match', { p_match, p_city })` and announces the count in a status region ("3 bars", `match.count.*`). Select is in the top half but is not the primary action.
 4. Venue list `<ul>`: **Featured first (server order), then by name.** No client re-sorting.
 5. Footnote when any Demo venue shows: "Venues marked Demo are made-up examples." (`venue.demo.note`).
 6. Owner nudge at the end: "Are you a bar owner? List your bar" (link to `/for-bars`).

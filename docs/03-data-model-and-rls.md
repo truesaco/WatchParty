@@ -2,7 +2,7 @@
 
 Sources: Supabase docs on Auth, [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security), [RLS performance](https://supabase.com/docs/guides/database/postgres/row-level-security-performance) and [Column Level Security](https://supabase.com/docs/guides/database/postgres/column-level-security).
 
-**Status (verified 2026-12-12):** the first two migration files in `supabase/migrations/` were applied with `ON_ERROR_STOP=1` to plain Postgres 16 (no PostGIS, decision D18), on top of a stub of Supabase's `auth` schema ([scripts/supabase-auth-stub.sql](scripts/supabase-auth-stub.sql)). Then [scripts/rls-smoke.sql](scripts/rls-smoke.sql) checked the matrix at the bottom of this page and gave exactly the 18 expected errors listed in its header (re-verified 2026-12-13 with migration 3; its admin steps now send a Google-shaped JWT): an owner cannot self-feature, approve or change their role; a fan reads only their own profile, can change `display_name` but not `role`; an admin reads all profiles and cannot grant admin through the RPC; a Google-shaped sign-up gets a `fan` profile named from `full_name`; a `role` in metadata is ignored; another owner sees 0 rows; anon cannot write matches or call admin RPCs; anon gets the approved, featured venue from `venues_for_match` for its city and nothing for another city. The same script checks the Agent Console tables in doc 06 §7. [`tests/rls/admin-d23-d24.sql`](../tests/rls/admin-d23-d24.sql) is assert-based (0 expected errors) and covers D23 and D24: `is_admin()` for password-only, Google and malformed `amr`, owner and fan limits, manual matches, `deploys_this_month()`, `admin_deploy_status()`, and an audit that every admin policy and RPC goes through `is_admin()`. Run all of it with `bash tests/rls/run.sh`. Re-run it against a real Supabase project (`supabase start`, `supabase test db`) before launch. **To verify there:** that the real `auth.users` insert trigger fires for Google sign-ups with `full_name` in `raw_user_meta_data`.
+**Status (verified 2026-12-12):** the first two migration files in `supabase/migrations/` were applied with `ON_ERROR_STOP=1` to plain Postgres 16 (no PostGIS, decisions D18/D25), on top of a stub of Supabase's `auth` schema ([scripts/supabase-auth-stub.sql](scripts/supabase-auth-stub.sql)). Then [scripts/rls-smoke.sql](scripts/rls-smoke.sql) checked the matrix at the bottom of this page and gave exactly the 18 expected errors listed in its header (re-verified 2026-12-13 with migration 3; its admin steps now send a Google-shaped JWT): an owner cannot self-feature, approve or change their role; a fan reads only their own profile, can change `display_name` but not `role`; an admin reads all profiles and cannot grant admin through the RPC; a Google-shaped sign-up gets a `fan` profile named from `full_name`; a `role` in metadata is ignored; another owner sees 0 rows; anon cannot write matches or call admin RPCs; anon gets the approved, featured venue from `venues_for_match` for its city and nothing for another city. The same script checks the Agent Console tables in doc 06 §7. [`tests/rls/admin-d23-d24.sql`](../tests/rls/admin-d23-d24.sql) is assert-based (0 expected errors) and covers D23 and D24: `is_admin()` for password-only, Google and malformed `amr`, owner and fan limits, manual matches, `deploys_this_month()`, `admin_deploy_status()`, and an audit that every admin policy and RPC goes through `is_admin()`. Run all of it with `bash tests/rls/run.sh`. Re-run it against a real Supabase project (`supabase start`, `supabase test db`) before launch. **To verify there:** that the real `auth.users` insert trigger fires for Google sign-ups with `full_name` in `raw_user_meta_data`.
 
 ## Principles taken from the Supabase docs
 
@@ -44,7 +44,7 @@ The SQL lives in `supabase/migrations/` and is **not** copied into this page, so
 | `supabase/config.toml`, `supabase/templates/recovery.html` | Local `supabase start` stack only (site URL, exact redirect URLs, password length 12, confirmations off, Google block with `env()` placeholders, recovery email with the `token_hash` link) |
 | `tests/rls/run.sh` | Runs every SQL suite below on a throwaway Postgres 16 and checks the expected error counts |
 
-Never edit an applied migration: add a new file. No extensions are needed (no PostGIS, D18).
+Never edit an applied migration: add a new file. No extensions are needed (no PostGIS, D25). Migration `20261213000002_venue_coordinates.sql` adds `venues.latitude` and `venues.longitude`.
 
 ### Auth and roles (D22)
 
@@ -92,16 +92,16 @@ revoke execute on function public.admin_set_featured(uuid, boolean, timestamptz)
 grant  execute on function public.admin_set_featured(uuid, boolean, timestamptz), public.admin_set_role(uuid, public.app_role) to authenticated;
 ```
 
-### "Venues showing this match", filtered by city (D15, D18)
+### "Venues showing this match", filtered by city (D15, D25)
 
-`venues_for_match(p_match text, p_city text default null)` and `venue_cities()` are `security invoker`, so RLS still applies to the caller. Order: featured first (`is_featured` and `featured_until` null or in the future), then by name. The browser calls them directly with the publishable key (D15, no Netlify Function):
+`venues_for_match(p_match text, p_city text default null)` and `venue_cities()` are `security invoker`, so RLS still applies to the caller. Order: featured first (`is_featured` and `featured_until` null or in the future), then by name; with "Near me" the browser re-sorts by distance (D25). Columns, in order: `venue_id, name, address, city, phone, website, is_demo, featured, sound_on, special, notes, latitude, longitude`. The browser calls them directly with the publishable key (D15, no Netlify Function):
 
 ```js
 supabase.rpc('venues_for_match', { p_match: id, p_city: city ?? null })   // null = all cities
 supabase.rpc('venue_cities')
 ```
 
-Owners type the city when they create a venue. The form offers the cities already in use, so "Miami" and "miami" do not both appear. No geocoding and no coordinates are needed in v1. "Bars near me" with PostGIS is a future improvement (D18).
+Owners type the city when they create a venue. The form offers the cities already in use, so "Miami" and "miami" do not both appear. `venues.latitude` / `venues.longitude` are nullable `double precision` (range checks; both set or both null; no PostGIS). Owners set them on their own venue (geocoded once through a function, or typed by hand, D25); they are not admin-only columns, so the trigger does not touch them.
 
 ## Demo venues (decision D9)
 
@@ -109,9 +109,9 @@ Seed data for demos uses **made-up names labeled Demo**, never real businesses. 
 
 The UI shows a **Demo** badge when `is_demo` is true. Before public launch, run `update public.venues set status = 'hidden' where is_demo;`.
 
-## Directions links (no API key, no coordinates)
+## Directions links (no API key)
 
-The destination is the URL-encoded address text, `encodeURIComponent(`${address}, ${city}, FL`)` (D18):
+The destination is the URL-encoded address text, `encodeURIComponent(`${address}, ${city}, FL`)` (D25):
 
 - Google Maps (works everywhere): `https://www.google.com/maps/dir/?api=1&destination=<encoded address>`
 - Apple Maps (on iOS): `https://maps.apple.com/?daddr=<encoded address>`

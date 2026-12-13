@@ -48,6 +48,6 @@ describe('write-csp: fail closed', () => {
     expect(h).not.toContain('*.supabase.co');
     expect(h).toMatch(/\/auth\/\*\n {2}Cache-Control: no-store\n {2}Referrer-Policy: no-referrer/);
     expect(h).toMatch(/\/sw\.js\n {2}Cache-Control: no-cache/);
-    expect(h).toContain('Permissions-Policy: geolocation=(), camera=(), microphone=()');
+    expect(h).toContain('Permissions-Policy: geolocation=(self), camera=(), microphone=()');
   });
 });
