@@ -52,5 +52,5 @@ Key-value storage scoped to the site; use for raw API snapshots and paused job s
 
 ```toml
 [build]
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)docs' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)*.md' ':(exclude)knowledge'"
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)docs' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)*.md' ':(exclude)knowledge' ':(exclude)supabase'"
 ```

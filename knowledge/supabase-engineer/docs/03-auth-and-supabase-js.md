@@ -72,7 +72,7 @@ const { data, error } = await supabase.auth.signInWithOAuth({
 - Setup (to verify in the Google guide): create a Google Cloud OAuth client ("Web application"), add the Supabase callback URL above as an authorized redirect URI, then paste the Client ID and Client Secret into Authentication > Providers > Google. **The client secret lives only in the Supabase dashboard**, never in the repo, Netlify env vars for the browser, or `VITE_*`.
 - Profile data: Google sign-ups carry `full_name`, `name`, `avatar_url` in `raw_user_meta_data` (to verify). The trigger uses `full_name`, then `name`, then the email prefix.
 - Identity linking (a Google sign-in with the same email as an existing password account): behaviour and setting names are to verify before launch.
-- Redirect allow list (doc 05 §7, D22): the production project gets the exact `/auth/reset` and `/auth/callback` URLs only, with no localhost and no wildcards. The staging project gets the Deploy Preview wildcard and localhost. Wildcard rules are sourced in `knowledge/security-engineer/docs/04-supabase-auth-password-oauth.md`. Sign-in page itself is in docs/08 or doc 05; this note covers the database side.
+- Redirect allow list (doc 05 §7, D22): the production project gets the exact `/auth/reset` and `/auth/callback` URLs only, with no localhost and no wildcards. There is no staging project (D23); localhost goes only in the local stack's `supabase/config.toml`. Wildcard rules are sourced in `knowledge/security-engineer/docs/04-supabase-auth-password-oauth.md`. Sign-in page itself is in docs/08 or doc 05; this note covers the database side.
 
 ## Log out
 

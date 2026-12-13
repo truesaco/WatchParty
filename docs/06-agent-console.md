@@ -171,12 +171,13 @@ The proposal is stored **server-side** (`agent_proposals` table: id, job_id, age
 ## 6. Security design
 
 ### Login gate
-- `/admin/*` routes are hidden in the UI for non-admins, but **the real gate is in every function**. The UI is advisory, the function decides.
+- `/admin/*` routes are hidden in the UI for non-admins and for admins signed in with a password (D23: admin needs Google), but **the real gate is in every function**. The UI is advisory, the function decides.
 - **Function auth rule (D22).** Every Netlify Function that acts for a user checks the user **on every request** with `netlify/functions/_shared/auth.ts`:
   1. Read `Authorization: Bearer <access token>` (the supabase-js session's `access_token`, sent by the browser). Missing or malformed → **401**.
   2. Verify it with `supabaseAdmin.auth.getUser(token)`, which asks Supabase Auth and so also rejects deleted or banned users. **Never** use `getSession()` on the server ("must not be trusted"), and never decode the JWT without verifying it. Any `error` or no `user` → **401**.
   3. Load `profiles.role` for `user.id` with the service-role client. Don't read the role from the JWT or from `user_metadata`, which the user can edit. No profile, or a DB error → **401** (fail closed; the caller has no usable account).
   4. `requireAdmin` additionally requires `role === 'admin'`, else **403**. Don't cache the role between requests, so a demotion in the SQL editor takes effect immediately.
+  4b. **Google only for admin (D23, F7).** `requireAdmin` also requires that the session was signed in with Google: the verified access token's `amr` claim includes `method: 'oauth'`, and the user has a `google` identity. A password session of an admin account gets **403**. (The token is decoded only after `getUser` has verified it. Exact `amr` values and their behaviour after a token refresh: **to verify**.)
   5. Every 401/403 (and every per-user response) sends `Cache-Control: no-store` and a generic JSON body (`{"error":"unauthorized"}` / `{"error":"forbidden"}`). No token, no Supabase error text.
   ```ts
   // _shared/auth.ts  (supabaseAdmin = createClient(url, SERVICE_ROLE, { auth: { persistSession: false, autoRefreshToken: false } }))
@@ -189,11 +190,15 @@ The proposal is stored **server-side** (`agent_proposals` table: id, job_id, age
     if (error || !data?.user) throw deny(401);
     const { data: p, error: e2 } = await supabaseAdmin.from('profiles').select('role').eq('id', data.user.id).single();
     if (e2 || !p) throw deny(401);                                            // fail closed: no usable account
-    return { user: data.user, role: p.role as 'fan' | 'owner' | 'admin' };
+    return { user: data.user, role: p.role as 'fan' | 'owner' | 'admin', token: m[1] };
   }
   export async function requireAdmin(req: Request) {
     const u = await requireUser(req);
     if (u.role !== 'admin') throw deny(403);
+    // D23 (F7): admin needs a Google session. Safe to decode: getUser() verified this token above.
+    const claims = JSON.parse(Buffer.from(u.token.split('.')[1], 'base64url').toString());
+    const viaGoogle = (claims.amr ?? []).some((a: { method?: string }) => a.method === 'oauth');
+    if (!viaGoogle || !u.user.identities?.some((i) => i.provider === 'google')) throw deny(403);
     return u;
   }
   ```

@@ -137,3 +137,7 @@ Detect iOS with feature checks or the user agent. Always show the address as tex
 
 - **Publishable (anon) key**: safe in the browser. Everything it can do is limited by the policies above.
 - **Service role / secret key**: bypasses RLS. Use it only in Netlify Functions (match refresh, admin jobs). Never in client code, never in a `VITE_`/`PUBLIC_` variable.
+
+### Admin needs a Google session (D23, F7): to build
+
+Admin actions (approve a venue, `admin_set_featured`, add a match by hand) call Supabase directly from the browser, so the Google-only rule must also hold in the database, not only in `requireAdmin`. Before any admin screen ships, change `is_admin()` in a new migration so it also requires that the caller's JWT was issued for a Google sign-in, for example `exists (select 1 from jsonb_array_elements(coalesce(auth.jwt()->'amr', '[]'::jsonb)) a where a->>'method' = 'oauth')`. Add RLS smoke tests for an admin with a password session (denied) and a Google session (allowed); the stub needs an `auth.jwt()` that reads `request.jwt.claims`. **To verify first** in the real project: the `amr` values Supabase puts in the token and whether they survive a refresh. `promote-admin.sql` should also refuse a user without a `google` identity. Owner: supabase-engineer.

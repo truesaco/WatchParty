@@ -33,7 +33,7 @@ Tabs: **Matches · Bars · Account** for fans. Owners add **My venue** (4 tabs, 
 | Return from Google | Lands on `/auth/callback` (PKCE) | Full screen (status only) |
 | Session ended mid-task | Sheet over the current screen, form values kept | Sheet |
 
-Routes the front end needs: `/auth/login`, `/auth/signup`, `/auth/forgot`, `/auth/reset`, `/auth/callback`. The first three are also reachable as the sheet. The list of allowed redirect URLs for Supabase must include `/auth/reset` and `/auth/callback`: exact URLs in the production project (no localhost), a Deploy Preview wildcard and localhost only in the staging project (doc 05 §7, D22).
+Routes the front end needs: `/auth/login`, `/auth/signup`, `/auth/forgot`, `/auth/reset`, `/auth/callback`. The first three are also reachable as the sheet. The list of allowed redirect URLs for Supabase must include `/auth/reset` and `/auth/callback`: exact production URLs in the one hosted project (no localhost); localhost only in the local stack (doc 05 §7, D23).
 
 **Return-to.** Before leaving the app (Google redirect), save `{ returnTo, intent }` in `sessionStorage`. `returnTo` must be a same-origin path that starts with `/` and not `//` (no open redirect). `intent` is `list-bar`, or empty. After sign-in, read it, clear it, and go there. If it is missing or invalid, go to Matches.
 
@@ -72,6 +72,10 @@ Same layout. Heading "Create your account". Fields: email, password with the hin
 ### 4.3 Forgot password
 
 Heading "Reset your password", one email field, primary "Send reset link", link back to Log in. After sending, the **same screen** swaps to the sent message with "Send again" (disabled for a short cooldown with a visible countdown in text) and "Back to log in".
+
+**v1 limitation (D23, accepted):** there is no custom SMTP, so Supabase's built-in email reaches only project team members and real users won't receive the reset email. The screen still always shows the neutral "If that email has an account…" message. People who signed up with Google just use Continue with Google.
+
+**Admin pages (D23):** an admin account signed in with a password is not admin in the app. `/admin/*` shows "Sign in with Google to open admin pages" (es-US: "Entra con Google para abrir las páginas de administración") with the Continue with Google button.
 
 ### 4.4 Reset password (`/auth/reset`, from the email link)
 

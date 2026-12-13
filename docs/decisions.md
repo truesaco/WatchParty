@@ -31,7 +31,7 @@ This table is the first estimate. The measured model in D13 (`knowledge/netlify-
 
 Rules that follow from it:
 1. Every real production deploy is counted, and `agent-approve` stops at 80% of the budget. See **D16**, which replaces the earlier "10 approvals" rule. Batch app changes into as few commits as possible.
-2. `netlify.toml` has an `ignore` command **in the `[build]` section** (it does nothing anywhere else), so commits that only touch `docs/`, `.claude/`, `knowledge/`, `CLAUDE.md` or `*.md` **do not build or deploy**. They cost no deploy credits.
+2. `netlify.toml` has an `ignore` command **in the `[build]` section** (it does nothing anywhere else), so commits that only touch `docs/`, `.claude/`, `knowledge/`, `supabase/`, `CLAUDE.md` or `*.md` **do not build or deploy**. (`supabase/` added by D23: migrations and manual scripts are applied by hand in Supabase and never change `dist/`.) They cost no deploy credits.
 3. Match refresh runs every **6 hours** (not 3), and agent jobs keep the 12-minute cap.
 4. Check credit usage in the Netlify dashboard weekly. If usage passes 80% of the 300 credits, stop approvals until the next cycle (D16).
 
@@ -117,16 +117,17 @@ The Agent Console deny-list (doc 06 §6) adds `docs/decisions.md` and `docs/scri
 ## D20 — v1 runs without the Claude key and the GitHub token (2026-12-12)
 To keep v1 free, production has **no `ANTHROPIC_API_KEY` and no `GITHUB_TOKEN`**. The Agent Console is built and tested (with mocks), but its chat, jobs and Approve are **off** until the keys are added.
 
-- The admin can still open `/admin/agents` and see the agent list (from `generated/agents.json`, no API call).
+- The admin (signed in with Google, D23) can still open `/admin/agents` and see the agent list (from `generated/agents.json`, no API call).
 - `agent-chat` and `agent-job-start` run `requireAdmin` first, then return `503 {"error":"agent_console_disabled"}` when `ANTHROPIC_API_KEY` is missing. They make no Claude call and use no quota.
 - `agent-approve` runs `requireAdmin` first, then returns the same 503 when `GITHUB_TOKEN` is missing, before the deploy-budget check or any GitHub call.
 - The agent-list response includes `features: { chat, approve }`, two booleans computed from whether each key is set (never the values). The UI shows "Chat is off: no Claude API key" and a disabled Approve button.
+- **Condition for `GITHUB_TOKEN`:** D23 item 4 must be done first.
 - **To turn it on:** first set the monthly spend limit in the Anthropic Console (D6). Then add the keys in Netlify as secret values, Functions scope, **Production context only** (D21). Then redeploy, because new env values reach functions only on a new deploy. That redeploy counts against the D3 budget.
 
 ## D21 — v1 security quick fixes (2026-12-12)
 From the security review of 2026-12-12. Each one is in the build checklist of the doc named.
 
-1. **Keys only in Production.** `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` (once added, D20) get a value only in the **Production** deploy context. Deploy Previews and branch deploys get none, so the console is off there. Previews use the staging Supabase project's keys and their own `INTERNAL_JOB_SECRET`. No secret ever gets the Builds scope. Doc 05 §4 and §7.
+1. **Keys only in Production.** `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` (once added, D20) get a value only in the **Production** deploy context. Deploy Previews and branch deploys get none, so the console is off there. (D23: previews and branch deploys are off in v1, and there is no staging project.) No secret ever gets the Builds scope. Doc 05 §4 and §7.
 2. **Venue websites must be `http(s)://`.** A database check rejects `javascript:` and every other scheme. The front end also renders a link only when the URL's protocol is `http:` or `https:`. Doc 03.
 3. **`/api/matches` ignores unknown query parameters.** It reads only `from`, `days` and `league`, falls back to the defaults on bad values, and sends `Netlify-Vary: query=from|days|league`, so extra parameters can't skip the CDN cache and spend function credits. Doc 05 §3.
 4. **Admins are made only in the SQL editor.** `admin_set_role` refuses to grant the `admin` role or change an existing admin's role, so a hijacked admin session can't add a lasting second admin or demote the real one. Doc 03.
@@ -138,7 +139,16 @@ Supabase Auth with **email + password** (sign up, log in, log out, forgot/reset)
 - Roles stay `fan` (default), `owner` (after creating a venue) and `admin`. Users read only their own profile (admins read all) and can never change their role. Admins are made only in the SQL editor (D21).
 - Every Netlify Function that acts for a user verifies `Authorization: Bearer <access token>` with `auth.getUser(token)` and reads `profiles.role` on **every request** (401/403, `Cache-Control: no-store`). Exceptions: the public `/api/matches`; `refresh-matches`, `refresh-matches-background` and `agent-job-background` (`INTERNAL_JOB_SECRET`); the `deploy-succeeded` event.
 - The browser holds only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. The Google client secret and the custom SMTP password live only in the Supabase dashboard.
-- Settings: minimum password length 12; custom SMTP for reset emails, because Supabase's built-in email only reaches project team members; exact production redirect URLs (no localhost or wildcards in the production project); reset by `token_hash` link on `/auth/reset`, which is never cached, and other sessions are signed out after a reset.
+- Settings: minimum password length 12; no custom SMTP in v1 (D23: forgot-password emails reach only project team members, accepted); exact production redirect URLs (no localhost or wildcards in the production project); reset by `token_hash` link on `/auth/reset`, which is never cached, and other sessions are signed out after a reset.
+
+## D23 — Admin needs Google, one Supabase project, token condition (2026-12-13)
+Project lead answers to the D22 security review.
+
+1. **Admin pages need a Google sign-in (F7).** Only a session that was signed in with Continue with Google reaches `/admin/*`, the Agents page and admin actions. A password session of an admin account is treated as a non-admin (403 in functions, "Sign in with Google to open admin pages" in the UI). Admins therefore get Google's 2-Step Verification instead of an app password (D5 still has no MFA in the app). Enforced in `requireAdmin` (doc 06 §6) and, before any admin action ships, in the database's `is_admin()` (doc 03), because admin actions call Supabase directly. The admin account must have a Google identity before promotion.
+2. **One Supabase project, no staging.** Production is the only hosted project. Local development and tests use the local `supabase start` stack. **Deploy Previews and branch deploys are off in Netlify in v1** (there is no pull-request flow, D2), so nothing but production ever talks to the hosted project. Turning previews on later needs a separate project first.
+3. **Build skip rule covers `supabase/`** (D3 rule 2 and CLAUDE.md updated).
+4. **Condition for ever adding `GITHUB_TOKEN` (D20):** first close the build-time test gap. Tests run inside `npm run build` before deploy, so an approved agent change to a test or config file could alter the build output or the functions' guardrails. Before the token is added: deny `tests/**`, `**/*.test.*`, `**/*.spec.*`, `**/__tests__/**` and `**/*.config.*` to agents (changing D6/D19), restrict Vitest's `include` to `tests/**`, and make `vite.config`/`vitest.config` import nothing from `src/`. Until then the GitHub token stays unset.
+5. **Forgot-password email limitation accepted for v1.** No custom SMTP: Supabase's built-in email reaches only project team members, so real users who forget a password cannot reset it in v1. Google sign-ins are unaffected. Custom SMTP is required before public launch.
 
 ---
 
@@ -149,7 +159,7 @@ Supabase Auth with **email + password** (sign up, log in, log out, forgot/reset)
 - Payments for Featured (Stripe), replacing the manual admin toggle.
 - GitHub Actions CI running pgTAP, Playwright and Lighthouse on every pull request (D17). It needs a decision on the GitHub token, which has no Workflows permission (D4).
 - "Bars near me": PostGIS, geolocation after a tap, and distance sorting (D18).
-- Before public launch: turn Confirm email on, add CAPTCHA to sign-up, sign-in and reset, and tighten the sign-up rate limits. Turn on leaked-password protection if Supabase moves to Pro (D22).
+- Before public launch: turn Confirm email on, add CAPTCHA to sign-up, sign-in and reset, and tighten the sign-up rate limits. Turn on leaked-password protection if Supabase moves to Pro (D22). Custom SMTP so forgot-password reaches real users (D23).
 
 ## Production costs
 | Item | When | Notes |
@@ -157,5 +167,6 @@ Supabase Auth with **email + password** (sign up, log in, log out, forgot/reset)
 | TheSportsDB paid key | before public launch | Free key `123` is for development (D7) |
 | Anthropic API usage | when the key is added (D20) | Capped by the Console spend limit (D6). v1 runs without it. |
 | Netlify paid plan | if 300 credits/month is not enough | Pausing the site is the failure mode on Free (D3) |
-| Custom SMTP provider | before real users reset passwords | Supabase's built-in email only reaches team members (D22) |
+| Custom SMTP provider | before public launch | Not in v1 (D23): Supabase's built-in email only reaches team members, so forgot-password doesn't work for real users |
+| Supabase staging project | only if Deploy Previews are turned on | v1 has one project and no previews (D23) |
 | Supabase paid plan | when the free tier's limits or project pausing become a problem | Check Supabase's current Free-plan limits |

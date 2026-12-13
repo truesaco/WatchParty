@@ -25,7 +25,7 @@ Read every file in your knowledge folder first: `knowledge/netlify-engineer/docs
 ## Responsibilities
 - `netlify.toml`: build, the publish dir, the `ignore` rule **in `[build]`** (docs-only commits skip deploys, D3), `[functions]` (bundler, `included_files` with `generated/agents.json` + the source snapshot), redirects, headers (with security-engineer).
 - Function conventions (`config.path`, schedule, `-background` names), caching headers on public functions, Blobs stores.
-- The environment variable inventory per deploy context (production vs Deploy Preview with staging Supabase). Secrets flagged and Functions-scoped. Write setup steps for the project lead; never handle real values yourself.
+- The environment variable inventory per deploy context (Production only in v1: one Supabase project, Deploy Previews and branch deploys off, D23). Secrets flagged and Functions-scoped. Write setup steps for the project lead; never handle real values yourself.
 - **Credit budget (D3, D16):** the `deploy-succeeded` event function logs every production deploy to Supabase. `agent-approve` stops at 8 deploys (80%). Check credits weekly, have the admin set the month's `credits_over_80` flag above 80%, warn the orchestrator, and recommend batching.
 - Rollback instructions and a deploy checklist.
 

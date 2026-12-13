@@ -2,7 +2,7 @@
 
 WatchParty is a mobile-first PWA for soccer fans in South Florida. Fans pick an upcoming match and find bars in their city showing it (sound on or off, specials, directions). Bar owners list the matches they show, and bars pay for a Featured spot (switched on by hand by the admin in v1). It is a **static front end on Netlify + Netlify Functions + Supabase, with no other servers**.
 
-Read `docs/README.md` first. **`docs/decisions.md` (D1–D18) is binding** and overrides older text anywhere else.
+Read `docs/README.md` first. **`docs/decisions.md` (D1–D23) is binding** and overrides older text anywhere else.
 
 ## The team
 
@@ -37,7 +37,7 @@ Each agent preloads its shared knowledge from the **12 project skills** in `.cla
 
 ## Rules for every session
 
-- **Netlify Free plan (D3, D16):** every app-changing commit to `main` is a production deploy that costs 15 of the 300 monthly credits. If the credits run out, the site is paused. Budget: **10 deploys per month**, and every deploy counts, human pushes too. Agent Console approvals stop at 8 (80%). Batch app changes. Commits that only touch `docs/`, `.claude/`, `knowledge/`, `CLAUDE.md` or `*.md` skip the build.
+- **Netlify Free plan (D3, D16):** every app-changing commit to `main` is a production deploy that costs 15 of the 300 monthly credits. If the credits run out, the site is paused. Budget: **10 deploys per month**, and every deploy counts, human pushes too. Agent Console approvals stop at 8 (80%). Batch app changes. Commits that only touch `docs/`, `.claude/`, `knowledge/`, `supabase/`, `CLAUDE.md` or `*.md` skip the build.
 - Never put secrets in client code or in public env vars. Only Netlify Functions hold `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` (the token is used only by `agent-approve`, D4).
 - Never call the TheSportsDB API from the browser or in automated tests. Free key `123`, ≥ 2.1 s between calls (D7). (Team badge images from `r2.thesportsdb.com` are fine.)
 - No GitHub Actions CI in v1 (D17). Vitest and the secret scan run in `npm run build`. Run pgTAP, Playwright + axe and Lighthouse in your session before pushing app changes.
