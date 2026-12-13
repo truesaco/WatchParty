@@ -1,68 +1,82 @@
 /* WatchParty design tokens. Liquid Glass-inspired (no Apple assets). Owner: Sable.
- * Light is default; dark via prefers-color-scheme. Glass = navigation and controls ONLY; content stays opaque.
+ * Light is default (sky / mint / lilac wash, systemBlue-like accent); dark via prefers-color-scheme (neutral near-black, blue accent).
+ * Glass = bars, cards, segmented controls, sheets and toasts. Text always sits on a glass that is mostly white (light) or
+ * mostly charcoal (dark), and text colours are only --label / --label-2 on it.
  *
- * CONTRAST (WCAG 2.2 AA; ratios hand-computed with the WCAG relative-luminance formula, see
- * knowledge/.../examples/01-contrast-over-glass.mjs to re-run. Glass rows use the WORST flat backdrop
- * that can scroll under it: black in light mode, white in dark mode, at glass alpha .80)
- *   pair                                   light     dark
- *   --label on --surface                   21.0      15.4
- *   --label on --bg                        18.8      17.2
- *   --label-2 on --surface                 10.9      9.9
- *   --label-2 on --fill                    8.7       7.7
- *   --accent text on --surface             6.5       8.8
- *   --accent text on --bg                  5.8       9.9
- *   --on-accent on --accent (buttons)      6.5       11.0
- *   --danger text on --surface             6.5       6.7
- *   --on-danger on --danger (button)       6.5       8.0
- *   --featured-ink on --featured-bg        6.1       9.5
- *   --ok-ink on --ok-bg (Sound on pill)    5.7       >7
- *   --label on glass (worst backdrop)      12.9      9.1
- *   --label-2 on glass (worst backdrop)    6.8       5.8
- *   --accent on glass (UI parts only, >=3) 4.1       5.2   (never used for small text on glass)
- *   --control-edge (input border) on surface  3.7    4.4   (UI part, needs 3:1)
- *   --focus ring on --bg                   5.3       7.5
+ * CONTRAST (WCAG 2.2 AA; WCAG relative-luminance formula, hand-computed; re-run with
+ * knowledge/.../examples/01-contrast-over-glass.mjs). "Worst glass" = bars at alpha .72 (light) / .80 (dark) over the
+ * worst flat backdrop that can scroll under them (black in light, white in dark).
+ *   pair                                     light     dark
+ *   --label on --bg wash (darkest spot)      13.4      18.0
+ *   --label on white card                    17.0      -
+ *   --label-2 on --bg wash (darkest spot)    8.8       12.0
+ *   --label on worst glass (bar)             8.5       8.2
+ *   --label-2 on worst glass (bar)           5.5       5.9
+ *   --accent text on white / on --bg wash    5.6 / 5.0 (dark: --accent-text on --bg 8.5)
+ *   --on-accent on --accent (buttons)        5.6       4.6
+ *   --danger text on white / on --bg wash    5.8 / 4.7 (dark 7.0)
+ *   --on-danger on --danger                  5.8       6.8
+ *   --featured-ink on --featured-bg          6.7       9.0
+ *   --ok-ink on --ok-bg (Sound on pill)      5.8       8.7
+ *   --info-ink on --info-bg                  7.9       7.7
+ *   --warn-ink on --warn-bg                  8.0       9.0
+ *   --off-ink on --off-bg                    8.9       >7
+ *   --control-edge (input border, UI part)   4.1 white / 3.3 wash (needs 3)   dark 6.0
+ *   --focus ring on --bg / white             5.0 / 5.6   dark 8.5
  * Rule: on glass use only --label / --label-2 for text. */
 :root {
   color-scheme: light dark;
   /* Brand */
-  --brand: #0b1f14;                 /* pitch green: theme-color, manifest, brand surfaces */
+  --brand: #0a60e0;
   --on-brand: #ffffff;
   /* Semantic color, light */
-  --bg: #f2f2f7;
-  --surface: #ffffff;               /* content layer: always opaque */
-  --surface-elevated: #ffffff;      /* sheets, toasts, solid glass fallback */
-  --fill: #e5e5ea;                  /* chips, pills, skeleton base, segmented track */
-  --label: #000000;
+  --bg: #eef3fb;                    /* base under the wash */
+  --wash-1: #d5e7ff;                /* sky */
+  --wash-2: #e9e2fa;                /* lilac */
+  --wash-3: #ddf3e8;                /* mint */
+  --surface: #ffffff;               /* opaque: inputs, skip link, solid fallbacks */
+  --surface-elevated: #ffffff;
+  --fill: #e4e8f0;                  /* chips, skeleton base, segmented track, inset wells */
+  --label: #1c1c1e;
   --label-2: #3c3c43;
-  --separator: #d1d1d6;             /* decorative only */
-  --control-edge: #85858b;          /* input borders, toggle off track (>=3:1) */
-  --accent: #1b6b3a;
+  --separator: rgb(60 60 67 / 0.18);   /* decorative only */
+  --control-edge: #7c7c84;          /* input borders, toggle off track (>=3:1) */
+  --accent: #0a60e0;
+  --accent-hover: #0850bc;
+  --accent-text: #0a60e0;           /* accent used as text/link colour */
+  --accent-tint: rgb(10 96 224 / 0.12);
+  --accent-glow: rgb(10 96 224 / 0.3);
   --on-accent: #ffffff;
-  --focus: #0a5fd1;
-  --danger: #b3261e;
+  --focus: #0a60e0;
+  --danger: #c4261c;
   --on-danger: #ffffff;
-  --featured-bg: #fff1d6;
-  --featured-ink: #8a4b00;
-  --featured-edge: #e0a030;
-  --ok-bg: #e3f4ea;
-  --ok-ink: #1b6b3a;
-  --info-bg: #e4eefc;
-  --info-ink: #0b3d8c;              /* on --info-bg 8.4 */
-  --warn-bg: #fff1d6;
-  --warn-ink: #6b3a00;              /* on --warn-bg 7.9 */
-  --off-bg: #e5e5ea;
+  --featured-bg: #ffefd6;
+  --featured-ink: #8a3f00;
+  --featured-edge: #c26a00;
+  --ok-bg: #ddf6e6;
+  --ok-ink: #0b6b33;
+  --info-bg: #dceaff;
+  --info-ink: #0a3f94;
+  --warn-bg: #fff0db;
+  --warn-ink: #7a3500;
+  --off-bg: #e7e8ee;
   --off-ink: #3c3c43;
-  /* Liquid Glass material (regular). Tint is an rgb triplet so alpha can be forced to 1 for fallbacks. */
+  /* Liquid Glass material. Tint is an rgb triplet so alpha can be forced to 1 for fallbacks. */
   --glass-tint: 255 255 255;
-  --glass-alpha: 0.8;
+  --glass-alpha: 0.72;              /* bars: header, footer, sticky headings, toast */
+  --card-alpha: 0.66;               /* cards sit on the wash only, never over black */
   --glass-blur: 24px;
   --glass-saturate: 180%;
-  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.35);
-  --glass-line: rgb(0 0 0 / 0.12);
+  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.6);
+  --glass-line: rgb(255 255 255 / 0.6);          /* 1px highlight border */
+  --glass-hairline: rgb(60 60 67 / 0.1);         /* outer hairline so white glass reads on a light wash */
   --glass-bg: rgb(var(--glass-tint) / var(--glass-alpha));
+  --card-bg: rgb(var(--glass-tint) / var(--card-alpha));
   --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  --control-bg: rgb(255 255 255 / 0.78);         /* glass pill buttons and chips */
+  --thumb-bg: #ffffff;                           /* selected segment */
   /* Type: Large Title 34 / Title 22 / Headline 17 sb / Body 17 / Callout 16 / Footnote 13 / Caption 12 (rem) */
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, Inter, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --text-large-title: 2.125rem;
   --text-title: 1.375rem;
@@ -76,6 +90,7 @@
   --weight-medium: 500;
   --weight-semibold: 600;
   --weight-bold: 700;
+  --weight-heavy: 800;
   /* Space (8-pt grid), radius, size */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -84,16 +99,16 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --space-7: 3rem;
-  --radius-card: 16px;
-  --radius-control: 12px;
-  --radius-sheet: 24px;
+  --radius-card: 22px;
+  --radius-control: 14px;
+  --radius-sheet: 28px;
   --radius-pill: 999px;
   --tap-min: 44px;
   --container: 45rem;               /* 720px */
   --gutter: 1rem;
-  /* Elevation */
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.06);
-  --shadow-float: 0 8px 28px rgb(0 0 0 / 0.14), 0 2px 6px rgb(0 0 0 / 0.08);
+  /* Elevation: layered, soft, cool-tinted */
+  --shadow-card: 0 1px 1px rgb(20 40 90 / 0.04), 0 4px 12px rgb(20 40 90 / 0.06), 0 12px 32px rgb(20 40 90 / 0.06);
+  --shadow-float: 0 2px 6px rgb(20 40 90 / 0.1), 0 14px 40px rgb(20 40 90 / 0.18);
   /* Motion */
   --dur-fast: 120ms;
   --dur: 220ms;
@@ -103,54 +118,66 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b1f14;
-    --surface: #14291d;
-    --surface-elevated: #1b3526;
-    --fill: #2a3a30;
-    --label: #ffffff;
-    --label-2: #c9d1cc;
-    --separator: #35493c;
-    --control-edge: #7d8c83;
-    --accent: #4ade80;
-    --on-accent: #04140b;
-    --focus: #5db1ff;
-    --danger: #ff8a80;
+    --bg: #0b0b0f;
+    --wash-1: #162544;
+    --wash-2: #231b3d;
+    --wash-3: #0f2a2c;
+    --surface: #1c1c1f;
+    --surface-elevated: #2a2a2e;
+    --fill: #2c2c31;
+    --label: #f5f5f7;
+    --label-2: #d1d1d6;
+    --separator: rgb(255 255 255 / 0.14);
+    --control-edge: #8e8e93;
+    --accent: #1e6feb;
+    --accent-hover: #3a82f0;
+    --accent-text: #6caeff;
+    --accent-tint: rgb(108 174 255 / 0.18);
+    --accent-glow: rgb(30 111 235 / 0.4);
+    --on-accent: #ffffff;
+    --focus: #6caeff;
+    --danger: #ff6b63;
     --on-danger: #1a0000;
-    --featured-bg: #3a2a00;
-    --featured-ink: #ffcf66;
-    --featured-edge: #8a6a1c;
-    --ok-bg: #12402a;
-    --ok-ink: #8ef0b4;
-    --info-bg: #12304f;
-    --info-ink: #b9d9ff;
-    --warn-bg: #3a2a00;
-    --warn-ink: #ffcf66;
-    --off-bg: #2a3a30;
-    --off-ink: #c9d1cc;
-    --glass-tint: 11 31 20;
+    --featured-bg: #3a2600;
+    --featured-ink: #ffc266;
+    --featured-edge: #c98a1c;
+    --ok-bg: #123524;
+    --ok-ink: #7ee2a0;
+    --info-bg: #0f2a52;
+    --info-ink: #a9ceff;
+    --warn-bg: #3a2600;
+    --warn-ink: #ffc266;
+    --off-bg: #2c2c31;
+    --off-ink: #d1d1d6;
+    --glass-tint: 28 28 30;
+    --glass-alpha: 0.8;
+    --card-alpha: 0.7;
     --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.14);
     --glass-line: rgb(255 255 255 / 0.14);
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-float: 0 8px 28px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.4);
+    --glass-hairline: rgb(0 0 0 / 0.5);
+    --control-bg: rgb(255 255 255 / 0.12);
+    --thumb-bg: #636368;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.35);
+    --shadow-float: 0 2px 6px rgb(0 0 0 / 0.5), 0 16px 44px rgb(0 0 0 / 0.6);
   }
 }
 /* Fallback 1: no backdrop-filter support -> opaque material. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root { --glass-alpha: 1; --glass-filter: none; }
+  :root { --glass-alpha: 1; --card-alpha: 1; --glass-filter: none; --control-bg: var(--surface); }
 }
 /* Fallback 2: Reduce Transparency -> opaque material, no blur. */
 @media (prefers-reduced-transparency: reduce) {
-  :root { --glass-alpha: 1; --glass-filter: none; }
+  :root { --glass-alpha: 1; --card-alpha: 1; --glass-filter: none; --control-bg: var(--surface); }
 }
 /* Increased contrast: stronger edges. */
 @media (prefers-contrast: more) {
-  :root { --separator: var(--control-edge); --glass-line: var(--control-edge); }
+  :root { --separator: var(--control-edge); --glass-line: var(--control-edge); --glass-hairline: var(--control-edge); }
 }
 /* Reduced motion: no animation or transition anywhere. */
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-fast: 0.01ms; --dur: 0.01ms; --dur-slow: 0.01ms; }
 }
-/* Material utility: the only place backdrop-filter is applied. */
+/* Material utility: the only place backdrop-filter is applied for bars (cards use the same filter in app.css). */
 .glass {
   background: var(--glass-bg);
   -webkit-backdrop-filter: var(--glass-filter);

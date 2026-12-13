@@ -28,8 +28,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#0B1F14',
-        theme_color: '#0B1F14',
+        background_color: '#EEF3FB',
+        theme_color: '#EEF3FB',
         categories: ['sports', 'food', 'lifestyle'],
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
