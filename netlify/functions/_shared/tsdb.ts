@@ -159,6 +159,9 @@ const str = (v: unknown): string | null => {
   return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
 };
 
+export const MAX_TEXT_LEN = 200;
+const cut = (v: string | null): string | null => (v === null ? null : v.slice(0, MAX_TEXT_LEN));
+
 /** Only https images on r2.thesportsdb.com (CSP img-src, no tracking hosts). */
 export function safeBadge(v: unknown): string | null {
   const s = str(v);
@@ -189,8 +192,8 @@ export function normalizeEvent(e: unknown, opts: NormalizeOptions = {}): MatchRo
   const ev = e as Record<string, unknown>;
   const idEvent = str(ev.idEvent);
   const leagueId = str(ev.idLeague);
-  const home = str(ev.strHomeTeam);
-  const away = str(ev.strAwayTeam);
+  const home = cut(str(ev.strHomeTeam));
+  const away = cut(str(ev.strAwayTeam));
   const kickoff = parseKickoff(ev.strTimestamp);
   if (!idEvent || !leagueId || !home || !away || !kickoff) return null;
 
@@ -202,7 +205,7 @@ export function normalizeEvent(e: unknown, opts: NormalizeOptions = {}): MatchRo
     id: `tsdb:${idEvent}`,
     source: 'thesportsdb',
     league_id: leagueId,
-    league_name: str(ev.strLeague) ?? configured?.name ?? leagueId,
+    league_name: cut(str(ev.strLeague)) ?? configured?.name ?? leagueId,
     season: str(ev.strSeason),
     round: Number.isFinite(round) && round > 0 ? round : null, // "0" = playoffs / friendlies
     home_team: home,
@@ -212,7 +215,7 @@ export function normalizeEvent(e: unknown, opts: NormalizeOptions = {}): MatchRo
     kickoff_utc: kickoff,
     status: str(ev.strStatus) ?? 'NS',
     postponed: str(ev.strPostponed)?.toLowerCase() === 'yes',
-    stadium: str(ev.strVenue),
+    stadium: cut(str(ev.strVenue)),
   };
 }
 

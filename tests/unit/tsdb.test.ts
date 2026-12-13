@@ -101,6 +101,12 @@ describe('normalizeEvent', () => {
     expect(normalizeEvent(wcq, { extraLeagueIds: new Set(['5515']) })!.league_id).toBe('5515');
   });
 
+  it('cuts team, league and stadium strings to 200 chars', () => {
+    const long = 'x'.repeat(500);
+    const row = normalizeEvent({ ...(arsenal as object), strHomeTeam: long, strAwayTeam: long, strLeague: long, strVenue: long })!;
+    expect([row.home_team, row.away_team, row.league_name, row.stadium].every((v) => v!.length === 200)).toBe(true);
+  });
+
   it('handles null events and the results key', () => {
     expect(eventsOf(fx('events-null') as never)).toEqual([]);
     expect(eventsOf(null)).toEqual([]);

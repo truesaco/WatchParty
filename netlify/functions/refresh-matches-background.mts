@@ -11,7 +11,13 @@ export interface RefreshDeps {
   secret: string | undefined;
   run: () => Promise<RefreshResult>;
   save: (rows: MatchRow[]) => Promise<void>;
+  /** Epoch ms of the newest `tsdb:` row's updated_at, or null when there is none. */
+  newestUpdate?: () => Promise<number | null>;
+  now?: () => number;
 }
+
+/** Skip a run when the feed was refreshed less than this long ago (stops repeat triggers). */
+export const COOLDOWN_MS = 30 * 60_000;
 
 /** Constant-time string comparison (hash both so lengths never leak). */
 export function secretMatches(provided: string | null, expected: string | undefined): boolean {
@@ -29,6 +35,11 @@ export async function handleRefresh(req: Request, deps: RefreshDeps): Promise<Re
     });
   }
   if (req.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
+
+  const newest = deps.newestUpdate ? await deps.newestUpdate() : null;
+  if (newest !== null && (deps.now?.() ?? Date.now()) - newest < COOLDOWN_MS) {
+    return new Response(JSON.stringify({ skipped: 'cooldown' }), { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  }
 
   const result = await deps.run();
   // Upsert only feed rows: ids 'tsdb:*'. Manual matches ('manual-<uuid>') are never touched.
@@ -50,6 +61,15 @@ function realDeps(): RefreshDeps {
         now: () => Date.now(),
         key: process.env.TSDB_KEY,
       }),
+    newestUpdate: async () => {
+      const url = process.env.SUPABASE_URL;
+      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!url || !serviceKey) return null;
+      const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data, error } = await db.from('matches').select('updated_at').like('id', 'tsdb:%').order('updated_at', { ascending: false }).limit(1);
+      if (error || !data?.[0]?.updated_at) return null; // on error, run (a failed read must not block refreshes forever)
+      return Date.parse(data[0].updated_at);
+    },
     save: async (rows) => {
       const url = process.env.SUPABASE_URL;
       const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;

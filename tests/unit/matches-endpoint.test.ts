@@ -110,6 +110,19 @@ describe('refresh-matches-background auth', () => {
     expect((s.mock.calls[0] as unknown as [{ id: string }[]])[0].map((x) => x.id)).toEqual(['tsdb:1']);
   });
 
+  it('skips with 200 {skipped:"cooldown"} when the newest tsdb row is under 30 min old', async () => {
+    const now = Date.parse('2026-12-12T15:00:00Z');
+    const hdr = { 'x-internal-secret': 's3cret' };
+    const r = run();
+    const res = await handleRefresh(post(hdr), { secret: 's3cret', run: r, save: save(), now: () => now, newestUpdate: async () => now - 10 * 60_000 });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ skipped: 'cooldown' });
+    expect(r).not.toHaveBeenCalled();
+    const r2 = run();
+    await handleRefresh(post(hdr), { secret: 's3cret', run: r2, save: save(), now: () => now, newestUpdate: async () => now - 31 * 60_000 });
+    expect(r2).toHaveBeenCalledTimes(1);
+  });
+
   it('compares secrets without throwing on different lengths', () => {
     expect(secretMatches('a', 'abcdef')).toBe(false);
     expect(secretMatches('abcdef', 'abcdef')).toBe(true);
