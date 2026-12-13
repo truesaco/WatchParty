@@ -274,6 +274,11 @@
   "console.approve.note": "Approve commits the change to main and starts a deploy.",
   "console.approve.demo": "Approve will appear on each proposal.",
   "console.error": "Couldn't load the agents. Try again.",
+  "console.offline": "You're offline. The Agent Console needs a connection.",
+  "console.deploys.unknown": "Couldn't read the deploy count. Approve stays off until it loads.",
+  "console.chat.you": "You",
+  "console.chat.declined": "The agent declined this request.",
+  "console.chat.failed": "The agent is unavailable. Try again.",
 
   "howItWorks.title": "How WatchParty works",
   "howItWorks.fans.title": "For fans",

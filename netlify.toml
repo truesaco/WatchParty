@@ -15,7 +15,7 @@
 [functions]
   node_bundler = "esbuild"
   # generated/agents.json (D10) and the source snapshot the agent jobs read (D4, doc 05 §2).
-  included_files = ["generated/agents.json", "src/**", "public/**", "docs/**", "tests/**", "index.html"]
+  included_files = ["generated/agents.json", ".claude/agents/*.md", "src/**", "public/**", "docs/**", "tests/**", "index.html"]
 
 # No /api/* -> functions redirect: every function that serves a public path declares
 # `export const config = { path: '/api/...' }` (matches.mts today; agent-* by Otto). Add the redirect

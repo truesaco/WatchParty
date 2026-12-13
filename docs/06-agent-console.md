@@ -48,6 +48,8 @@ Model mapping (server side, an allow-list):
 
 ## 2. Request flow
 
+> **Paths as built (v1):** each function declares `config.path`: `GET /api/agent-list`, `POST /api/agent-chat`, `POST /api/agent-job-start` (→ `/.netlify/functions/agent-job-background`), `GET /api/agent-job-status?id=`, `POST /api/agent-approve` with body `{ "id": "<proposal uuid>" }` (only the ID). The `/api/agent/...` paths below are the original sketch.
+
 ```
 Browser (/admin/agents)                     Netlify Functions                          External
 ───────────────────────                     ─────────────────                          ────────
@@ -246,7 +248,7 @@ The key idea is that **agents can never change the code that enforces these rule
 v1 ships with no `ANTHROPIC_API_KEY` and no `GITHUB_TOKEN`. Every agent function still runs `requireAdmin` first, so strangers get 401/403 as usual. Then:
 - `agent-chat` and `agent-job-start` return `503 {"error":"agent_console_disabled"}` when `ANTHROPIC_API_KEY` is missing, before quotas or any Claude call. Create the Anthropic client inside the handler after this check, not at module load.
 - `agent-approve` returns the same 503 when `GITHUB_TOKEN` is missing, before the deploy-budget check or any GitHub call.
-- The agent-list response includes `features: { chat: Boolean(ANTHROPIC_API_KEY), approve: Boolean(GITHUB_TOKEN) }`. Booleans only, never the values. The UI shows the agent list, a "Chat is off: no Claude API key" note, and a disabled Approve button.
+- The agent-list response includes `features: { chat: Boolean(ANTHROPIC_API_KEY), approve: Boolean(GITHUB_TOKEN) && Boolean(ANTHROPIC_API_KEY) }` (no proposals can exist without the Claude key). Booleans only, never the values. The UI shows the agent list, a "Chat is off: no Claude API key" note, and a disabled Approve button.
 - To turn it on, see D20: spend limit first, then the keys in Production only, then one redeploy.
 
 ### Rate limits and cost controls
@@ -358,6 +360,12 @@ create policy "admin read budget" on public.deploy_budget for select to authenti
 revoke execute on function public.bump_usage, public.deploys_this_month from public, anon, authenticated;
 revoke execute on function public.admin_set_credits_over_80 from public, anon;
 ```
+
+**Added by migration `20261213000000_admin_google_deploy_count.sql` (D23, D24):**
+- `deploys_this_month()` now returns the **larger** of this month's production `deploy_log` rows and this month's `agent_proposals` with status `committed` (Eastern time). `agent_proposals.committed_at` is stamped by a trigger; functions never set it.
+- `deploy_budget.deploy_log_verified` (admin flag, set with `admin_set_deploy_log_verified(bool)`).
+- `deploy_status()` → jsonb `{ used, limit: 10, stop_at: 8, source: 'deploy_log' | 'approvals', credits_over_80 }`. **Service role only** (no caller check). `agent-list` and `agent-approve` call it with the service-role client **after** `requireAdmin`, so the console shows exactly the numbers Approve enforces. Approve refuses when `used >= stop_at` or `credits_over_80`, and also when the call fails (fail closed).
+- `admin_deploy_status()` → the same jsonb for a signed-in Google-session admin (`is_admin()`), executable by `authenticated`. It does not work with the service role (`auth.uid()` is null there).
 
 ## 8. Build checklist for the console
 

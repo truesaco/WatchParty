@@ -274,6 +274,11 @@
   "console.approve.note": "Aprobar sube el cambio a main y inicia un despliegue.",
   "console.approve.demo": "El botón Aprobar aparecerá en cada propuesta.",
   "console.error": "No pudimos cargar los agentes. Inténtalo de nuevo.",
+  "console.offline": "No tienes conexión. La consola de agentes necesita internet.",
+  "console.deploys.unknown": "No pudimos leer el número de despliegues. Aprobar sigue apagado hasta que cargue.",
+  "console.chat.you": "Tú",
+  "console.chat.declined": "El agente rechazó esta solicitud.",
+  "console.chat.failed": "El agente no está disponible. Inténtalo de nuevo.",
 
   "howItWorks.title": "Cómo funciona WatchParty",
   "howItWorks.fans.title": "Para fans",
