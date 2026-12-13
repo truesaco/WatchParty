@@ -20,14 +20,14 @@ function MatchCard({ m, lang, league }: { m: Match; lang: Locale; league: string
         <a class="match-card" href={href}>
           <div class="match-card__teams">
             <span class="match-card__team">
-              <TeamBadge src={m.home_badge} />
+              <TeamBadge src={m.home_badge} name={m.home_team} />
               <span class="match-card__name">{m.home_team}</span>
             </span>
             <span class="match-card__vs">
               {t('home.vs')}
             </span>
             <span class="match-card__team">
-              <TeamBadge src={m.away_badge} />
+              <TeamBadge src={m.away_badge} name={m.away_team} />
               <span class="match-card__name">{m.away_team}</span>
             </span>
           </div>

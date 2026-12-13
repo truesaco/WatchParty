@@ -17,9 +17,31 @@ export function SoundPill({ on }: { on: boolean }) {
   );
 }
 
-/** Team badge image. The team name is printed next to it, so alt is empty. A broken image disappears. */
-export function TeamBadge({ src }: { src: string | null }) {
+/** Team initials for the fallback badge: "Arsenal" -> "ARS", "Real Madrid" -> "RM". */
+export function teamInitials(name: string): string {
+  const words = name.replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter((w) => w && !/^(fc|cf|sc|ac|afc|cd|club|de|del|la|el|the|and)$/i.test(w));
+  if (words.length === 0) return '?';
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+/** Stable hue per team so the fallback circles look varied but consistent. */
+function teamHue(name: string): number {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.codePointAt(0)!) % 360;
+  return h;
+}
+
+/** Team badge image. The team name is printed next to it, so the badge is decoration (alt empty).
+ *  Missing or broken image -> the team's initials in a tinted circle, never a blank square. */
+export function TeamBadge({ src, name }: { src: string | null; name: string }) {
   const [failed, setFailed] = useState(false);
-  if (!src || failed) return <span class="match-card__badge" aria-hidden="true" />;
+  if (!src || failed) {
+    return (
+      <span class="match-card__badge match-card__badge--initials" aria-hidden="true" style={{ '--team-hue': String(teamHue(name)) }}>
+        {teamInitials(name)}
+      </span>
+    );
+  }
   return <img class="match-card__badge" src={src} alt="" loading="lazy" width="32" height="32" onError={() => setFailed(true)} />;
 }

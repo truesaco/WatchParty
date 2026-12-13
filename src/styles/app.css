@@ -284,3 +284,11 @@ fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 /* Footer language toggle: keep "Español" on one line (it wrapped on the first deploy). */
 .app-footer .segmented__item { white-space: nowrap; flex: 0 0 auto; }
+
+/* Team badge fallback: initials in a soft tinted circle when there is no logo (never a blank square). */
+.match-card__badge--initials { display: inline-flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%;
+  background: hsl(var(--team-hue, 215) 70% 92%); color: hsl(var(--team-hue, 215) 60% 26%);
+  font-size: 12px; font-weight: 800; letter-spacing: 0.02em; line-height: 1; }
+@media (prefers-color-scheme: dark) {
+  .match-card__badge--initials { background: hsl(var(--team-hue, 215) 45% 22%); color: hsl(var(--team-hue, 215) 80% 86%); }
+}

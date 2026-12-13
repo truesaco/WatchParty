@@ -112,10 +112,10 @@ export default function MatchPage({ id }: { id: string }) {
         match ? (
           <span class="stack">
             <span class="row">
-              <TeamBadge src={match.home_badge} />
+              <TeamBadge src={match.home_badge} name={match.home_team} />
               <span>{match.home_team}</span>
               <span class="muted">{t('home.vs')}</span>
-              <TeamBadge src={match.away_badge} />
+              <TeamBadge src={match.away_badge} name={match.away_team} />
               <span>{match.away_team}</span>
             </span>
           </span>
