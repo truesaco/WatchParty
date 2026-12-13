@@ -1,6 +1,6 @@
 ---
 name: pwa-frontend
-description: WatchParty's installable PWA front end. Web app manifest, icons, Workbox service worker caching strategies, offline mode, update prompt, iPhone vs Android install behaviour, the city filter (no geolocation in v1), the Vite app structure, supabase-js usage and safe rendering. Use for any front-end, PWA, offline or mobile-browser work.
+description: WatchParty's installable PWA front end. Web app manifest, icons, Workbox service worker caching strategies, offline mode, update prompt, iPhone vs Android install behaviour, the city filter and "Near me" (geolocation only after a tap, D25), the Vite app structure, supabase-js usage and safe rendering. Use for any front-end, PWA, offline or mobile-browser work.
 ---
 
 # PWA front end (details: `docs/04-pwa-installability.md`)
@@ -27,9 +27,9 @@ Show "New version available – Reload" when a new service worker is waiting (de
 Vite + a light framework. `src/lib/time.ts` (Eastern time from `thesportsdb-match-data`), `src/lib/supabase.ts` (publishable key only), routes: matches, match/:id, owner/*, admin/*, admin/agents. Keep strings in message files (en, es-US).
 
 ## Rules
-- No geolocation in v1 (D18). The fan picks a city (from `rpc('venue_cities')`, default "All cities"). Venues come from `rpc('venues_for_match', { p_match, p_city })` directly (D15), network-only.
+- Geolocation only after a "Near me" tap, kept in component state, never stored or sent (D25). The fan picks a city (from `rpc('venue_cities')`, default "All cities"). Venues come from `rpc('venues_for_match', { p_match, p_city })` directly (D15), network-only.
 - Directions: Google `https://www.google.com/maps/dir/?api=1&destination=<encoded "address, city, FL">`, Apple `https://maps.apple.com/?daddr=<encoded address>`. Always show the address as text too.
 - Show a Featured badge on featured venues and a **Demo** badge when `is_demo` (D9).
 - Model and user text is rendered as text or with DOMPurify-sanitized Markdown. Never `innerHTML` raw content.
-- Wrap browser-only APIs (share, maps, and geolocation when it comes later) in small adapters, so Capacitor stays possible later.
+- Wrap browser-only APIs (share, maps, and geolocation) in small adapters, so Capacitor stays possible later.
 - Native wrapper only for store listing, background geofencing, or push without installing. Not in v1.

@@ -19,6 +19,8 @@ begin
   assert (select min(kickoff_utc) from public.matches m join public.venue_matches vm on vm.match_id = m.id) > now(), 'only upcoming matches';
   -- the first (nearest) match has all seven venues
   assert (select count(*) from public.venue_matches where match_id = (select id from public.matches where kickoff_utc > now() order by kickoff_utc, id limit 1)) = 7, 'nearest match has 7 venues';
+  assert (select count(*) from public.venues where is_demo and latitude is not null and longitude is not null) = 7, 'all seven demo venues have coordinates (D25)';
+  assert (select count(*) from public.venues where is_demo and latitude between 25 and 27 and longitude between -81 and -80) = 7, 'demo coordinates are in South Florida';
   assert (select count(*) from pg_trigger where tgname = 'venues_protect' and tgenabled = 'O') = 1, 'protect trigger is enabled again';
   raise notice 'OK: seed-demo-venues.sql result';
 end $$;
@@ -31,6 +33,7 @@ begin
   assert (select count(*) from public.venues_for_match(m)) = 7, 'anon sees 7 venues on the nearest match';
   assert (select count(*) from public.venues_for_match(m, 'Doral')) = 2, 'two in Doral';
   assert (select name from public.venues_for_match(m, 'Miami') limit 1) = 'La Cancha Social (Demo)', 'featured Miami venue first';
+  assert (select count(*) from public.venues_for_match(m) where latitude is not null and longitude is not null) = 7, 'the RPC returns the coordinates (D25)';
   assert (select count(*) from public.venue_cities()) = 5, 'five cities in the picker';
   raise notice 'OK: anon sees the demo venues through venues_for_match / venue_cities';
 end $$;

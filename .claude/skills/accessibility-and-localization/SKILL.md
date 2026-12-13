@@ -21,7 +21,7 @@ description: WCAG 2.2 AA accessibility and English/Spanish (es-US) localization 
 
 ## Localization (en default, es-US from day one)
 - All UI strings live in message files (`src/i18n/en.json`, `es-US.json`). No hard-coded copy in components.
-- Dates and times: `Intl.DateTimeFormat(locale, { timeZone: 'America/New_York', … })`. No distances in v1 (D18). When "Bars near me" comes later: miles, through `Intl.NumberFormat(locale, { style: 'unit', unit: 'mile' })`.
+- Dates and times: `Intl.DateTimeFormat(locale, { timeZone: 'America/New_York', … })`. Distances only after a "Near me" tap (D25): miles, through `Intl.NumberFormat(locale, { style: 'unit', unit: 'mile' })`.
 - Set `<html lang>` when the language changes. Team and league names stay as the API gives them.
 - Spanish copy: neutral Latin American Spanish, plain words (for example "Sonido activado" / "Sin sonido", "Destacado", "Cómo llegar").
 
