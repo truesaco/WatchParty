@@ -54,7 +54,8 @@ Why this split:
 │   ├─ agent-list.mts, agent-chat.mts, agent-job-start.mts, agent-job-background.mts,
 │   │  agent-job-status.mts, agent-approve.mts
 │   └─ _shared/ (auth.ts, ratelimit.ts, github.ts, allowlist.ts, tsdb.ts)
-├─ scripts/ (build-agents.mjs, scan-secrets.mjs, check-architecture.mjs)   ← run by npm run build
+├─ scripts/ (build-agents.mjs, check-architecture.mjs, write-csp.mjs, scan-secrets.mjs)   ← run by npm run build
+├─ generated/agents.json        ← written by build-agents.mjs (gitignored, D10)
 ├─ supabase/migrations/20261212000000_auth_profiles_roles.sql  ← schema, roles, RLS (doc 03 summarises it)
 ├─ supabase/migrations/20261212000001_agent_console.sql       ← doc 06 §7 tables
 ├─ supabase/manual/promote-admin.sql     ← run by hand in the SQL editor: the only way to make an admin (D21, D22)
@@ -67,7 +68,7 @@ Why this split:
 
 ```toml
 [build]
-  command   = "npm run build"        # build-agents → typecheck → vitest → architecture check → vite → secret scan (D17)
+  command   = "npm run build"        # build-agents → typecheck → vitest → architecture check → vite → write-csp → secret scan (D17)
   publish   = "dist"
   # D3: skip builds (and deploy credits) when only docs, agent files or supabase/ (applied by hand) changed. Exit 0 = skip.
   # It must sit in [build]: Netlify ignores it anywhere else.
@@ -139,27 +140,34 @@ Set in Netlify → Site configuration → Environment variables. Give every vari
 
 ## 5. Security headers (all pages)
 
-```toml
-[[headers]]
-  for = "/*"
-  [headers.values]
-    # Content-Security-Policy is not set here: scripts/write-csp.mjs writes it per deploy context into dist/_headers (see "CSP per deploy context" below).
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    X-Content-Type-Options = "nosniff"
-    Permissions-Policy = "geolocation=(), camera=(), microphone=()"   # no location in v1 (D18)
+All response headers come from one generated file, `dist/_headers`, written by `scripts/write-csp.mjs` after `vite build` ([ADR 0002](adr/0002-all-headers-in-generated-headers-file.md)). `netlify.toml` carries **no** `[[headers]]` blocks, so there is no unsourced `_headers`/`netlify.toml` merge. The file it writes (`<supabase-host>` as below):
 
-[[headers]]
-  for = "/auth/*"                     # reset and OAuth return pages (D22, §8)
-  [headers.values]
-    Cache-Control = "no-store"
-    Referrer-Policy = "no-referrer"
+```
+/*
+  Content-Security-Policy: <the policy below>
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: geolocation=(), camera=(), microphone=()      # no location in v1 (D18)
+
+/auth/*                                                             # reset and OAuth return pages (D22, §8)
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+
+/sw.js
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
 ```
 
 **Auth and the CSP (D22, security review 2026-12-12).** Google sign-in needs no CSP change: `signInWithOAuth` is a top-level navigation (site → `<project-ref>.supabase.co/auth/v1/authorize` → `accounts.google.com` → Supabase callback → our `/auth/*` page), and CSP has no directive that governs top-level navigation, so `connect-src` is not involved. `form-action 'self'` breaks nothing, because our auth forms never submit natively: they call `preventDefault()` and supabase-js `fetch`es the Auth API, which is `connect-src`. Every Auth call (`/auth/v1/signup`, `/token`, `/recover`, `/user`, `/logout`) goes to the one project host, so `connect-src` is now pinned to `https://<project-ref>.supabase.co` instead of `*.supabase.co`, which would let injected script send data to any attacker-owned Supabase project.
 
 Each deploy context therefore gets its own pinned host, generated at build time (below). Do not render Google profile pictures (`user_metadata.avatar_url`, `*.googleusercontent.com`) in v1: that keeps `img-src` unchanged and shares less personal data. The `/auth/*` block keeps reset and return pages out of every cache and stops them from sending a referrer. **To verify:** that Netlify applies path headers to SPA-rewritten routes (not sourced; see the test and fallback in `knowledge/netlify-engineer/docs/04-headers-csp-and-auth-routes.md`).
 
-**CSP per deploy context (D22, F5).** `connect-src` and `img-src` name one exact Supabase host per build: the one hosted project in Production (D23: no staging, no previews), and `http://127.0.0.1:54321` for a local `supabase start` stack. A static value cannot cover both, so the build writes it. `scripts/write-csp.mjs` runs after `vite build` inside `npm run build`. It reads `VITE_SUPABASE_URL` (Builds scope, per context), accepts only `https://<project-ref>.supabase.co`, or `http://127.0.0.1:54321` on a local build outside Netlify, and fails the build otherwise. It writes `dist/_headers` with one `/*` block carrying the full CSP for that host. The CSP line is removed from `netlify.toml`, so one source sets it. The simplest option was chosen over `[context.deploy-preview]` header overrides, because that support is not sourced. **To verify** (locally with a production-like build where possible, else on the first production deploy, batched with a real change): `curl -sI` shows exactly one CSP with the project host, and the `Referrer-Policy`, `X-Content-Type-Options` and `Permissions-Policy` headers from `netlify.toml` are still present (how `_headers` merges with `netlify.toml` is not sourced). `scripts/**`, `public/_headers` and `netlify.toml` are on the Agent Console deny-list (D6, D19), so agents cannot change the CSP.
+**CSP per deploy context (D22, F5).** `connect-src` and `img-src` name one exact Supabase host per build: the one hosted project in Production (D23: no staging, no previews), and `http://127.0.0.1:54321` for a local `supabase start` stack. A static value cannot cover both, so the build writes it. `scripts/write-csp.mjs` runs after `vite build` inside `npm run build`. It reads `VITE_SUPABASE_URL` (Builds scope, per context), accepts only `https://<project-ref>.supabase.co`, or `http://127.0.0.1:54321` on a local build outside Netlify, and fails the build otherwise. It writes `dist/_headers` with every header block above, including the full CSP for that host (ADR 0002). `netlify.toml` sets no headers, so one source sets them all. The simplest option was chosen over `[context.deploy-preview]` header overrides, because that support is not sourced. **To verify** (locally with a production-like build where possible, else on the first production deploy, batched with a real change): `curl -sI` shows exactly one CSP with the project host, the `Referrer-Policy`, `X-Content-Type-Options` and `Permissions-Policy` headers are present, and `/auth/reset` answers with `Referrer-Policy: no-referrer` (both `/*` and `/auth/*` match it; which value wins is not sourced, see ADR 0002). `scripts/**`, `public/_headers` and `netlify.toml` are on the Agent Console deny-list (D6, D19), so agents cannot change the CSP.
 
 The policy the script writes (this line is the source of truth; `<supabase-host>` is the one host accepted above, for example `https://<project-ref>.supabase.co`):
 
@@ -169,7 +177,7 @@ Content-Security-Policy: default-src 'self'; img-src 'self' https://r2.thesports
 
 There is deliberately no `manifest-src` or `worker-src`: both fall back to `default-src 'self'`, which allows our same-origin `/manifest.webmanifest` and `/sw.js`. **Don't tighten `default-src`** (for example to `'none'`) without adding `manifest-src 'self'; worker-src 'self'`, or installs and offline mode break. Keep the service worker an external file, never inline. (The CSP fallback rule is from the CSP spec; confirm in DevTools that no violations appear.)
 
-The same `netlify.toml` also carries the PWA header blocks from doc 04 §4: `/sw.js` with `Cache-Control: no-cache`, the manifest's `Content-Type: application/manifest+json`, and `/assets/*` as immutable. Keep all header blocks together in that one file.
+The same generated file also carries the PWA header blocks from doc 04 §4: `/sw.js` with `Cache-Control: no-cache`, the manifest's `Content-Type: application/manifest+json`, and `/assets/*` as immutable. Keep all header blocks together in `scripts/write-csp.mjs` (tested in `tests/unit/write-csp.test.ts`).
 
 The browser never talks to `api.anthropic.com`, `api.github.com` or the TheSportsDB API, so none of them appears in `connect-src`. That is a cheap guard against mistakes. (Team badge **images** load from TheSportsDB's image CDN `r2.thesportsdb.com`, which `img-src` allows. The "never call TheSportsDB from the browser" rule is about the API.) Supabase Realtime is not used in v1, so no `wss://` source is needed.
 
