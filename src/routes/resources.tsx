@@ -48,22 +48,6 @@ export default function Resources() {
   useLang();
   return (
     <Page title={t('resources.title')}>
-      <section class="stack" aria-labelledby="r-team">
-        <h2 class="title" id="r-team">
-          {t('resources.team.title')}
-        </h2>
-        <p>{t('resources.team.body')}</p>
-        <p class="footnote">{t('resources.team.note')}</p>
-      </section>
-      <section class="stack" aria-labelledby="r-links">
-        <h2 class="title" id="r-links">
-          {t('resources.links.title')}
-        </h2>
-        <h3 class="headline">{t('resources.links.project')}</h3>
-        <LinkList links={PROJECT_LINKS} />
-        <h3 class="headline">{t('resources.links.docs')}</h3>
-        <LinkList links={DOC_LINKS} />
-      </section>
       <section class="stack" aria-labelledby="r-data">
         <h2 class="title" id="r-data">
           {t('resources.data.title')}
@@ -89,6 +73,22 @@ export default function Resources() {
             <li key={n}>{t(`resources.install.android.${n}`)}</li>
           ))}
         </ol>
+      </section>
+      <section class="stack" aria-labelledby="r-team">
+        <h2 class="title" id="r-team">
+          {t('resources.team.title')}
+        </h2>
+        <p>{t('resources.team.body')}</p>
+        <p class="footnote">{t('resources.team.note')}</p>
+      </section>
+      <section class="stack" aria-labelledby="r-links">
+        <h2 class="title" id="r-links">
+          {t('resources.links.title')}
+        </h2>
+        <h3 class="headline">{t('resources.links.project')}</h3>
+        <LinkList links={PROJECT_LINKS} />
+        <h3 class="headline">{t('resources.links.docs')}</h3>
+        <LinkList links={DOC_LINKS} />
       </section>
       <section class="stack" aria-labelledby="r-privacy">
         <h2 class="title" id="r-privacy">
