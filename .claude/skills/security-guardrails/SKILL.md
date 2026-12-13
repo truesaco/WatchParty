@@ -40,7 +40,7 @@ Per admin: 30 chat turns/hour, 10 jobs/day, 20 approvals/day (atomic Supabase co
 
 ## Rendering and headers
 - Model and user text: plain text or DOMPurify-sanitized Markdown. Diffs as escaped text.
-- Headers: `Content-Security-Policy: default-src 'self'; img-src 'self' https://r2.thesportsdb.com https://<project-ref>.supabase.co data:; connect-src 'self' https://<project-ref>.supabase.co; object-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'` (exact value and per-context host: doc 05 §5), `Referrer-Policy: strict-origin-when-cross-origin`, `X-Content-Type-Options: nosniff`, `Permissions-Policy: geolocation=(), camera=(), microphone=()` (no location in v1, D18).
+- Headers: `Content-Security-Policy: default-src 'self'; img-src 'self' https://r2.thesportsdb.com https://<project-ref>.supabase.co data:; connect-src 'self' https://<project-ref>.supabase.co; object-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'` (written per deploy context into `dist/_headers` by the build from `VITE_SUPABASE_URL`, one exact Supabase host per context: doc 05 §5), `Referrer-Policy: strict-origin-when-cross-origin`, `X-Content-Type-Options: nosniff`, `Permissions-Policy: geolocation=(), camera=(), microphone=()` (no location in v1, D18).
 
 ## Review checklist (security-engineer can veto)
 - [ ] No secret reachable from the browser or the logs.

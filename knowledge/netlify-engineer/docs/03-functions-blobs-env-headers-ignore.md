@@ -44,7 +44,7 @@ Key-value storage scoped to the site; use for raw API snapshots and paused job s
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
 ```
-(or a `_headers` file in the publish directory). Functions set their own response headers, e.g. `Netlify-CDN-Cache-Control: public, durable, max-age=300, stale-while-revalidate=3600`.
+(or a `_headers` file in the publish directory). **To verify:** how the two sources merge when both set headers on the same path. From 2026-12-13, the CSP lives only in the generated `dist/_headers` (see `04-headers-csp-and-auth-routes.md`). Also to verify: whether `[[headers]] for = "/auth/*"` applies to SPA-rewritten routes (same note, §3). Functions set their own response headers, e.g. `Netlify-CDN-Cache-Control: public, durable, max-age=300, stale-while-revalidate=3600`.
 
 ## Ignore builds
 

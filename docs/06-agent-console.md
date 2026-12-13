@@ -175,7 +175,7 @@ The proposal is stored **server-side** (`agent_proposals` table: id, job_id, age
 - **Function auth rule (D22).** Every Netlify Function that acts for a user checks the user **on every request** with `netlify/functions/_shared/auth.ts`:
   1. Read `Authorization: Bearer <access token>` (the supabase-js session's `access_token`, sent by the browser). Missing or malformed → **401**.
   2. Verify it with `supabaseAdmin.auth.getUser(token)`, which asks Supabase Auth and so also rejects deleted or banned users. **Never** use `getSession()` on the server ("must not be trusted"), and never decode the JWT without verifying it. Any `error` or no `user` → **401**.
-  3. Load `profiles.role` for `user.id` with the service-role client. Don't read the role from the JWT or from `user_metadata`, which the user can edit. No profile, or a DB error → deny (fail closed).
+  3. Load `profiles.role` for `user.id` with the service-role client. Don't read the role from the JWT or from `user_metadata`, which the user can edit. No profile, or a DB error → **401** (fail closed; the caller has no usable account).
   4. `requireAdmin` additionally requires `role === 'admin'`, else **403**. Don't cache the role between requests, so a demotion in the SQL editor takes effect immediately.
   5. Every 401/403 (and every per-user response) sends `Cache-Control: no-store` and a generic JSON body (`{"error":"unauthorized"}` / `{"error":"forbidden"}`). No token, no Supabase error text.
   ```ts
@@ -188,7 +188,7 @@ The proposal is stored **server-side** (`agent_proposals` table: id, job_id, age
     const { data, error } = await supabaseAdmin.auth.getUser(m[1]);          // verified by Supabase Auth
     if (error || !data?.user) throw deny(401);
     const { data: p, error: e2 } = await supabaseAdmin.from('profiles').select('role').eq('id', data.user.id).single();
-    if (e2 || !p) throw deny(403);                                            // fail closed
+    if (e2 || !p) throw deny(401);                                            // fail closed: no usable account
     return { user: data.user, role: p.role as 'fan' | 'owner' | 'admin' };
   }
   export async function requireAdmin(req: Request) {

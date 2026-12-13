@@ -33,7 +33,7 @@ Tabs: **Matches · Bars · Account** for fans. Owners add **My venue** (4 tabs, 
 | Return from Google | Lands on `/auth/callback` (PKCE) | Full screen (status only) |
 | Session ended mid-task | Sheet over the current screen, form values kept | Sheet |
 
-Routes the front end needs: `/auth/login`, `/auth/signup`, `/auth/forgot`, `/auth/reset`, `/auth/callback`. The first three are also reachable as the sheet. The list of allowed redirect URLs for Supabase must include `/auth/reset` and `/auth/callback` for production, Deploy Previews and localhost (doc 05, security-engineer).
+Routes the front end needs: `/auth/login`, `/auth/signup`, `/auth/forgot`, `/auth/reset`, `/auth/callback`. The first three are also reachable as the sheet. The list of allowed redirect URLs for Supabase must include `/auth/reset` and `/auth/callback`: exact URLs in the production project (no localhost), a Deploy Preview wildcard and localhost only in the staging project (doc 05 §7, D22).
 
 **Return-to.** Before leaving the app (Google redirect), save `{ returnTo, intent }` in `sessionStorage`. `returnTo` must be a same-origin path that starts with `/` and not `//` (no open redirect). `intent` is `list-bar`, or empty. After sign-in, read it, clear it, and go there. If it is missing or invalid, go to Matches.
 
@@ -217,7 +217,7 @@ Targets and Dynamic Type: all controls at least **44 x 44 pt**, including the sh
 
 ## 8. Copy (English and es-US)
 
-Neutral Latin American Spanish, informal "tú", plain words. `{min}` is the minimum password length. All strings live in the message files (`src/i18n/en.json`, `es-US.json`). Button labels start with a verb. Keys are suggestions.
+Neutral Latin American Spanish, informal "tú", plain words. The minimum password length (12, D22) is written into the strings, with no placeholder. All strings live in the message files (`src/i18n/en.json`, `es-US.json`). Button labels start with a verb. Keys are suggestions.
 
 ### Navigation and entry
 
