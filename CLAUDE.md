@@ -2,7 +2,7 @@
 
 WatchParty is a mobile-first PWA for soccer fans in South Florida. Fans pick an upcoming match and find bars in their city showing it (sound on or off, specials, directions). Bar owners list the matches they show, and bars pay for a Featured spot (switched on by hand by the admin in v1). It is a **static front end on Netlify + Netlify Functions + Supabase, with no other servers**.
 
-Read `docs/README.md` first. **`docs/decisions.md` (D1–D23) is binding** and overrides older text anywhere else.
+Read `docs/README.md` first. **`docs/decisions.md` (D1–D24) is binding** and overrides older text anywhere else.
 
 ## The team
 

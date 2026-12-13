@@ -150,6 +150,13 @@ Project lead answers to the D22 security review.
 4. **Condition for ever adding `GITHUB_TOKEN` (D20):** first close the build-time test gap. Tests run inside `npm run build` before deploy, so an approved agent change to a test or config file could alter the build output or the functions' guardrails. Before the token is added: deny `tests/**`, `**/*.test.*`, `**/*.spec.*`, `**/__tests__/**` and `**/*.config.*` to agents (changing D6/D19), restrict Vitest's `include` to `tests/**`, and make `vite.config`/`vitest.config` import nothing from `src/`. Until then the GitHub token stays unset.
 5. **Forgot-password email limitation accepted for v1.** No custom SMTP: Supabase's built-in email reaches only project team members, so real users who forget a password cannot reset it in v1. Google sign-ins are unaffected. Custom SMTP is required before public launch.
 
+## D24 — Deploy count: deploy log, with approvals as the fallback (2026-12-13)
+Project lead instruction for the v1 build. Whether the `deploy-succeeded` event function runs on the Free plan (and how to prove a call came from Netlify) can only be checked once a Netlify site is linked, so the budget check must stay safe if it never fires.
+
+1. `deploys_this_month()` returns the **larger** of (a) this month's `deploy_log` rows (Eastern time) and (b) this month's `agent_proposals` with status `committed`. If the event never arrives, approvals are still counted; if it does, human pushes are counted too. `agent-approve` keeps its stop at **8** (D16).
+2. `deploy_budget.deploy_log_verified` (admin flag, default false) records that a real production deploy produced a `deploy_log` row. Until it is true, the console says "Counting approvals only: deploy log not verified" and humans count their own pushes in the Netlify dashboard (D3 rule 4).
+3. `deploy-succeeded` writes a row only when `context = production` and the payload `site_id` matches the function's `SITE_ID`. A forged call can only add rows, which makes Approve stop **earlier**, never later (fail safe). The deploy ID primary key stops double counting.
+
 ---
 
 ## Future improvements
