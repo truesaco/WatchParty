@@ -63,7 +63,7 @@ Gaps to close in the pgTAP port (for the Supabase engineer, not edited here): th
 | 2 | Malformed: `Basic abc`, `Bearer` (empty), `Bearer a b`, `bearer x` (wrong case, if the code is strict), a token with characters outside `[A-Za-z0-9._-]` | 401, `getUser` not called |
 | 3 | `getUser` returns `error`, returns no user, or throws | 401, handler not called |
 | 4 | Valid user, profile row missing | **401** (D22). Handler not called |
-| 5 | Valid user, the `profiles` query errors | Denied, never 2xx (fail closed). Status to confirm with the owner: 401 per D22 |
+| 5 | Valid user, the `profiles` query errors | Denied, never 2xx (fail closed). 401 per D22, as in doc 06 §6 |
 | 6 | `fan` and `owner` on an admin route | 403, handler not called |
 | 7 | `admin` on an admin route | handler runs |
 | 8 | User object has `user_metadata.role = 'admin'` and `app_metadata.role = 'admin'`, profile role is `fan` | 403 (the role comes only from `profiles`) |
@@ -189,7 +189,7 @@ supabase start && supabase test db   (or plain Postgres + docs/scripts/)  → pl
 The one place for the auth build items. Tick each when it is done and verified.
 
 - [ ] `netlify/functions/_shared/auth.ts` exports `requireUser` and `requireAdmin` exactly as in doc 06 §6 (Bearer parse, `auth.getUser`, `profiles.role` read on every request, 401/403 with `no-store` and a generic body). Every user-facing function calls one of them. The function matrix and the route-coverage guard in §2 pass inside `npm run build`.
-- [ ] Missing profile returns **401** (D22). Doc 06 §6's sample code currently throws 403 for that case: fix the doc or the code so they agree before the tests are written.
+- [ ] Missing profile or a `profiles` query error returns **401** (D22), as in doc 06 §6's sample code. Test rows 4 and 5 in §2 cover it.
 - [ ] Supabase dashboard settings per project (production and staging), from doc 05 §8: Email provider on, **Confirm email off**, **minimum password length 12**, Google provider on (client ID and secret pasted only in the dashboard), manual identity linking off, leaked-password protection off or on per plan, rate limits at their defaults. Local `supabase/config.toml` matches (§2 C).
 - [ ] Env vars (doc 05 §4): the browser has only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Functions have `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secret) and `INTERNAL_JOB_SECRET` (secret, different per context). The Google client secret and the SMTP password are in no Netlify variable and not in the repo. `npm run build` secret scan passes on `dist/`.
 - [ ] Redirect URLs (doc 05 §7): production has exact URLs `/auth/reset` and `/auth/callback` and **no wildcard, no `*.netlify.app`**. Preview wildcards only in staging. Test each entry with a real sign-up and reset in a Deploy Preview, because the wildcard syntax is still **to verify**. Google's authorized redirect URI is the project's Supabase `/auth/v1/callback`.
