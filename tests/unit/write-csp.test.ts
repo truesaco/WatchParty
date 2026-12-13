@@ -34,6 +34,12 @@ describe('write-csp: fail closed', () => {
     expect(() => supabaseOrigin(v as string, { onNetlify: false })).toThrow();
   });
 
+  it('never echoes the rejected value into the build log', () => {
+    for (const v of ['sb_secret_shouldnotappear', 'https://sb_secret_shouldnotappear.example']) {
+      expect(() => supabaseOrigin(v, { onNetlify: true })).toThrow(/^(?!.*shouldnotappear)/s);
+    }
+  });
+
   it('writes the doc 05 §5 policy with exactly one Supabase host', () => {
     expect(csp(REF)).toBe(
       `default-src 'self'; img-src 'self' https://r2.thesportsdb.com ${REF} data:; connect-src 'self' ${REF}; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'`,

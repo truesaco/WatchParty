@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { handleMatches, parseQuery, type MatchRecord, type MatchesDeps } from '../../netlify/functions/matches.mts';
+import { handleMatches, parseQuery, publicKeyFromEnv, type MatchRecord, type MatchesDeps } from '../../netlify/functions/matches.mts';
 import { handleRefresh, secretMatches } from '../../netlify/functions/refresh-matches-background.mts';
 import { triggerRefresh } from '../../netlify/functions/refresh-matches.mts';
 
@@ -67,6 +67,16 @@ describe('GET /api/matches', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(res.headers.get('netlify-cdn-cache-control')).toBeNull();
     expect(await res.text()).not.toContain('db down');
+  });
+
+  it('uses only the publishable key, never the service role (security review, wave 1)', () => {
+    const jwt = (role: string) => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.sig`;
+    expect(publicKeyFromEnv({ SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_abc' })).toBe('sb_publishable_abc');
+    expect(publicKeyFromEnv({ SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_x' })).toBeNull();
+    expect(publicKeyFromEnv({ SUPABASE_PUBLISHABLE_KEY: 'sb_secret_x' })).toBeNull();
+    expect(publicKeyFromEnv({ SUPABASE_PUBLISHABLE_KEY: jwt('service_role') })).toBeNull();
+    expect(publicKeyFromEnv({ SUPABASE_PUBLISHABLE_KEY: jwt('anon') })).toBe(jwt('anon'));
+    expect(publicKeyFromEnv({ SUPABASE_PUBLISHABLE_KEY: '  ' })).toBeNull();
   });
 
   it('rejects non-GET methods', async () => {

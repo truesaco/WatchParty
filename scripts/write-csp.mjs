@@ -17,7 +17,7 @@ export function supabaseOrigin(raw, { onNetlify }) {
   try {
     u = new URL(raw.trim());
   } catch {
-    throw new Error(`VITE_SUPABASE_URL is not a URL: ${raw}`);
+    throw new Error('VITE_SUPABASE_URL is not a URL (value not echoed)');
   }
   const clean = !u.username && !u.password && (u.pathname === '/' || u.pathname === '') && !u.search && !u.hash;
   if (clean && u.protocol === 'https:' && !u.port && /^[a-z0-9]+\.supabase\.co$/.test(u.hostname)) return u.origin;
@@ -25,7 +25,8 @@ export function supabaseOrigin(raw, { onNetlify }) {
     if (onNetlify) throw new Error('VITE_SUPABASE_URL points at the local stack, which is not allowed on Netlify');
     return u.origin;
   }
-  throw new Error(`VITE_SUPABASE_URL must be https://<project-ref>.supabase.co (or ${LOCAL_SUPABASE} locally), got: ${raw}`);
+  // Never echo the raw value into the build log: a mis-pasted key would leak there.
+  throw new Error(`VITE_SUPABASE_URL must be https://<project-ref>.supabase.co (or ${LOCAL_SUPABASE} locally); value not echoed`);
 }
 
 /** The CSP line from doc 05 §5 (source of truth), for one Supabase host. */

@@ -1,8 +1,9 @@
 // GET /api/matches?from=now&days=10&league=4328  (public, CDN-cached; D13, D21)
 // Reads only `from`, `days` and `league`; every other parameter (and the Authorization header) is ignored.
-// Key choice: RLS "matches: public read" (migration 20261212000000) lets anon read matches, so this uses
-// SUPABASE_PUBLISHABLE_KEY when set (least privilege) and falls back to SUPABASE_SERVICE_ROLE_KEY otherwise.
-// Reads env: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY (optional), SUPABASE_SERVICE_ROLE_KEY (fallback).
+// Key choice: RLS "matches: public read" (migration 20261212000000) lets anon read matches, so this public
+// endpoint uses ONLY the publishable key (least privilege). It never reads the service-role key: without
+// SUPABASE_PUBLISHABLE_KEY it fails closed with 500 (security review, wave 1).
+// Reads env: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY (Functions scope, not secret).
 import type { Config } from '@netlify/functions';
 import { createClient } from '@supabase/supabase-js';
 import { isLeagueId } from '../../src/lib/leagues';
@@ -94,9 +95,24 @@ export async function handleMatches(req: Request, deps: MatchesDeps): Promise<Re
   });
 }
 
+/** The publishable key for this public endpoint, or null. Refuses anything secret-shaped (fail closed). */
+export function publicKeyFromEnv(env: Record<string, string | undefined>): string | null {
+  const key = env.SUPABASE_PUBLISHABLE_KEY?.trim();
+  if (!key || key.startsWith('sb_secret_')) return null;
+  if (key.startsWith('eyJ')) {
+    try {
+      const role = JSON.parse(Buffer.from(key.split('.')[1] ?? '', 'base64url').toString('utf8')).role;
+      if (role !== 'anon') return null;
+    } catch {
+      return null;
+    }
+  }
+  return key;
+}
+
 function realDeps(): MatchesDeps | null {
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = publicKeyFromEnv(process.env);
   if (!url || !key) return null;
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   return {

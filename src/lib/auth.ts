@@ -134,8 +134,22 @@ export function canOpenAdmin(p: Pick<ProfileState, 'role' | 'roleKnown' | 'viaGo
 // ---------- returnTo (same-origin paths only, no open redirect) ----------
 const RETURN_KEY = 'wp.returnTo';
 
+const PROBE_ORIGIN = 'https://returnto.invalid';
+
+/**
+ * Same-origin path or '/'. Rejects `//host`, `/\host`, and any whitespace or control character anywhere,
+ * because the URL parser strips tab/CR/LF (so `/\t/evil.example` would become `//evil.example`).
+ * Then resolves it like the browser would: it must stay on our origin and outside /auth/.
+ */
 export function safeReturnPath(v: string | null | undefined): string {
-  return typeof v === 'string' && /^\/(?![/\\])/.test(v) && !v.startsWith('/auth/') ? v : '/';
+  if (typeof v !== 'string' || v.length > 512 || !/^\/(?![/\\])/.test(v) || /[\s\x00-\x1f\x7f\\]/.test(v)) return '/';
+  try {
+    const u = new URL(v, PROBE_ORIGIN);
+    if (u.origin !== PROBE_ORIGIN || /^\/auth(\/|$)/i.test(u.pathname)) return '/';
+  } catch {
+    return '/';
+  }
+  return v;
 }
 
 export function saveReturnTo(path: string): void {

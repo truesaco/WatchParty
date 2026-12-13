@@ -1,0 +1,29 @@
+# WatchParty Netlify config (doc 05 §2, D3, D16, D23, ADR 0002).
+# No [[headers]] here: every response header comes from dist/_headers, written by scripts/write-csp.mjs.
+# Deploy Previews and branch deploys are OFF in the Netlify dashboard (D23); see README "Deploy steps".
+
+[build]
+  command = "npm run build"        # build-agents, tsc, vitest, check-architecture, vite build, write-csp, scan-secrets (D17)
+  publish = "dist"
+  # D3: exit 0 = skip the build (no production deploy, no credits). Docs-only, agent-file, knowledge, supabase/
+  # and markdown-only commits skip. This line must stay in [build]: Netlify reads `ignore` nowhere else.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)docs' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)*.md' ':(exclude)knowledge' ':(exclude)supabase'"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+  # generated/agents.json (D10) and the source snapshot the agent jobs read (D4, doc 05 §2).
+  included_files = ["generated/agents.json", "src/**", "public/**", "docs/**", "tests/**", "index.html"]
+
+# No /api/* -> functions redirect: every function that serves a public path declares
+# `export const config = { path: '/api/...' }` (matches.mts today; agent-* by Otto). Add the redirect
+# only if a function is added without a `path`.
+
+# SPA fallback. Functions with config.path are expected to win over this rule (to verify with
+# `netlify dev` and `curl -sI <site>/api/matches` on the first production deploy).
+[[redirects]]
+  from   = "/*"
+  to     = "/index.html"
+  status = 200

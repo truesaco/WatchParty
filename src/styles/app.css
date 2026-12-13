@@ -2,20 +2,28 @@
  *
  * CLASS LIST (block, block__element, block--modifier; state via aria-* where noted)
  * Shell      .app  .app-header(.glass)  .app-header__inner  .brand  .nav  .nav__link[aria-current=page]
+ *            (markup: header.app-header.glass > div.app-header__inner > a.brand + nav.nav > a.nav__link x2..5; nav is row 2 <40rem)
  *            .app-main  .container  .app-footer(.glass)  .app-footer__links  .app-footer__credit  .skip-link
+ *            --header-h (var, set here: 2 rows <40rem, 1 row after, 0 on short screens; use it for any sticky offset)
  * Type       .title-large (h1)  .title  .headline  .footnote  .muted  .stack  .row  .sr-only
- * Tabs       .segmented  .segmented__item[aria-pressed=true|aria-selected=true]  .chips  .chip[aria-pressed=true]
+ * Tabs       .segmented  .segmented__item[aria-pressed=true|aria-selected=true]  .chips (role=group, scrolls)  .chip[aria-pressed=true] (adds check)
  * Matches    .day-heading  .match-list  .match-card  .match-card__league  .match-card__teams  .match-card__team
  *            .match-card__badge (32px img/placeholder)  .match-card__name  .match-card__vs  .match-card__time  .match-card__tags
  * Venues     .venue-list  .venue-card(.venue-card--featured)  .venue-card__head  .venue-card__name  .venue-card__address
  *            .venue-card__special  .venue-card__actions  .badge(.badge--featured|--demo)  .sound(.sound--on|--off)
- * Forms      .field  .field__label  .input (also select/textarea)  .select  .field__help  .field__error  .field--invalid  .form-error
- * Buttons    .btn(.btn--primary|--secondary|--google|--danger|--block|--small)  [disabled]/[aria-disabled=true]  .btn[aria-busy=true]
+ * Forms      .field (also fieldset.field)  .field__label  .input (also textarea)  .select  .field__help  .field__error  .field__count
+ *            .field--invalid  .form-error  .choice (label wrapping checkbox/radio, 44px)
+ * Buttons    .btn(.btn--primary|--secondary|--google|--danger|--block|--small)  [disabled]  .btn[aria-busy=true]
+ * Console-off [aria-disabled=true] on .btn/.input/.select: dashed border + "Off"/"No" cue (btn: inside; fields: after .field__label), text stays >=4.5:1
  * Feedback   .banner(.banner--info|--warn|--off)  .banner__title  .state(.state--empty|--error|--offline)  .state__title
  *            .skeleton  .skeleton--line  .skeleton--card  .toast  .toast__actions
  * Console    .agent-card  .agent-card__head  .agent-card__name  .agent-card__personality  .chip--model  .chip--skill  .agent-card__skills
- *            .meter  .meter__bar  .meter__fill (set style="--value:0..1")  .meter--warn  .meter__label
- *            .toggle (button role=switch aria-checked)  .toggle__track
+ *            meter (native <meter min max value [high]>, styled globally)  .meter  .meter__bar  .meter__fill (style="--value:0..1")  .meter--warn  .meter__label
+ *            .chat  .chat__log (role=log, add tabindex=0)  .chat__empty  .chat__msg(.chat__msg--user)  .chat__who  .chat__composer
+ *            .proposal  .proposal__title  .proposal__actions  .diff (<pre tabindex=0><code>)  .diff__line(.diff__line--add|--del|--hunk; keep the +/- characters)
+ * Owner      .status-card(.status-card--pending|--live|--hidden)  .status-card__label  .status-card__body
+ *            .match-row  .match-row__head  .match-row__info  .match-row__teams  .match-row__time  .match-row__panel[hidden] (inline expander under the row)
+ * Switch     .toggle (button role=switch aria-checked)  .toggle__track
  * Focus: every interactive element gets :focus-visible ring (outline from --focus). Min target 44px. */
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -72,11 +80,13 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 .segmented { display: flex; padding: 2px; background: var(--fill); border-radius: var(--radius-control); }
 .segmented__item { flex: 1; min-height: 40px; min-width: var(--tap-min); padding: 0 var(--space-3); border: 0; background: transparent; color: var(--label); font: var(--weight-medium) var(--text-callout) var(--font); border-radius: 10px; cursor: pointer; transition: background var(--dur) var(--ease); }
 .segmented__item[aria-pressed="true"], .segmented__item[aria-selected="true"] { background: var(--surface-elevated); font-weight: var(--weight-bold); box-shadow: var(--shadow-card); }
-.chips { display: flex; gap: var(--space-2); overflow-x: auto; padding: var(--space-1) 0; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); }
+/* League filter: <div class="chips" role="group"> one scrolling row of capsules; selected = filled + check mark (not colour only) */
+.chips { display: flex; gap: var(--space-2); overflow-x: auto; overscroll-behavior-x: contain; padding: var(--space-1) 0; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); }
 .chips::-webkit-scrollbar { display: none; }
-.chip { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--tap-min); padding: 0 var(--space-4); border: 1px solid transparent; border-radius: var(--radius-pill); background: var(--fill); color: var(--label); font: var(--weight-medium) var(--text-callout) var(--font); cursor: pointer; white-space: nowrap; }
-.chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: var(--weight-bold); }
-.chip--model, .chip--skill { min-height: 28px; padding: 0 var(--space-3); font-size: var(--text-footnote); cursor: default; }
+.chip { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: var(--tap-min); padding: 0 var(--space-4); border: 1px solid var(--control-edge); border-radius: var(--radius-pill); background: var(--fill); color: var(--label); font: var(--weight-medium) var(--text-callout) var(--font); cursor: pointer; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: var(--weight-bold); }
+.chip[aria-pressed="true"]::before { content: "\2713"; content: "\2713" / ""; font-weight: var(--weight-bold); }
+.chip--model, .chip--skill { min-height: 28px; padding: 0 var(--space-3); border-color: transparent; font-size: var(--text-footnote); cursor: default; }
 .chip--model { background: var(--info-bg); color: var(--info-ink); font-weight: var(--weight-semibold); }
 
 /* Match list: content is opaque, no glass */
@@ -133,7 +143,7 @@ textarea.input { min-height: 6rem; resize: vertical; }
 .btn--danger { background: var(--danger); color: var(--on-danger); }
 .btn--block { display: flex; width: 100%; }
 .btn--small { padding: 0 var(--space-4); font-size: var(--text-footnote); }
-.btn:disabled, .btn[aria-disabled="true"] { background: var(--fill); color: var(--label-2); border-color: transparent; opacity: 0.7; cursor: not-allowed; transform: none; filter: none; }
+.btn:disabled { background: var(--fill); color: var(--label-2); border-color: transparent; opacity: 0.7; cursor: not-allowed; transform: none; filter: none; }
 .btn[aria-busy="true"] { position: relative; color: transparent; pointer-events: none; }
 .btn[aria-busy="true"]::after { content: ""; position: absolute; width: 1.1rem; height: 1.1rem; border: 2px solid var(--label); border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
 .btn--primary[aria-busy="true"]::after { border-color: var(--on-accent); border-right-color: transparent; }
@@ -168,7 +178,60 @@ textarea.input { min-height: 6rem; resize: vertical; }
 .meter__label { display: flex; justify-content: space-between; font-size: var(--text-callout); font-weight: var(--weight-semibold); }
 .meter__bar { height: 12px; background: var(--fill); border: 1px solid var(--control-edge); border-radius: var(--radius-pill); overflow: hidden; }
 .meter__fill { display: block; height: 100%; width: calc(var(--value, 0) * 100%); background: var(--accent); border-radius: inherit; transition: width var(--dur-slow) var(--ease); }
-.meter--warn .meter__fill { background: var(--featured-edge); }
+.meter--warn .meter__fill { background: var(--warn-ink); }
+/* Native <meter min=0 max=limit value=used [high=stop_at]>: always put the same facts in text next to it. */
+meter { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 12px; border: 1px solid var(--control-edge); border-radius: var(--radius-pill); background: var(--fill); overflow: hidden; }
+meter::-webkit-meter-bar { height: 100%; background: var(--fill); border: 0; border-radius: var(--radius-pill); }
+meter::-webkit-meter-optimum-value { background: var(--accent); border-radius: var(--radius-pill); }
+meter::-webkit-meter-suboptimum-value, meter::-webkit-meter-even-less-good-value { background: var(--warn-ink); border-radius: var(--radius-pill); }
+meter::-moz-meter-bar { background: var(--accent); border-radius: var(--radius-pill); }
+meter:-moz-meter-sub-optimum::-moz-meter-bar, meter:-moz-meter-sub-sub-optimum::-moz-meter-bar { background: var(--warn-ink); }
+
+/* Console-off look: aria-disabled="true" keeps the control focusable and readable (text >= 4.5:1: --label-2 on --fill 8.7 / 7.7).
+   Cue = dashed border + the word "Off" (not low contrast). Fields show "Off" after their label; buttons show it inside. */
+.btn[aria-disabled="true"], .input[aria-disabled="true"], .select[aria-disabled="true"] { background: var(--fill); color: var(--label-2); border: 2px dashed var(--control-edge); opacity: 1; cursor: not-allowed; transform: none; filter: none; }
+.select[aria-disabled="true"] { pointer-events: none; } /* JS must also ignore keyboard changes */
+.btn[aria-disabled="true"]::after, .field:has([aria-disabled="true"]) .field__label::after { content: "Off"; content: "Off" / ""; display: inline-block; margin-inline-start: var(--space-2); padding: 0 var(--space-2); border: 1px solid var(--control-edge); border-radius: var(--radius-pill); font-size: var(--text-caption); font-weight: var(--weight-bold); line-height: 1.5; text-transform: uppercase; }
+:lang(es) .btn[aria-disabled="true"]::after, :lang(es) .field:has([aria-disabled="true"]) .field__label::after { content: "No"; content: "No" / ""; }
+
+/* Status card (owner venue): words first, border style second, colour third. <section class="status-card status-card--pending|--live|--hidden"> */
+.status-card { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-card); border: 2px solid currentColor; }
+.status-card__label { font-size: var(--text-headline); font-weight: var(--weight-bold); }
+.status-card__body { font-size: var(--text-callout); }
+.status-card--pending { background: var(--warn-bg); color: var(--warn-ink); border-style: dashed; }
+.status-card--live { background: var(--ok-bg); color: var(--ok-ink); border-style: solid; }
+.status-card--hidden { background: var(--off-bg); color: var(--off-ink); border-style: dotted; }
+
+/* Owner match row with inline panel: <li class="match-row"><div class="match-row__head">…<button class="toggle" role="switch">…</div><div class="match-row__panel" id hidden>…</div></li> */
+.match-row { background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; }
+.match-row__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); }
+.match-row__info { flex: 1 1 12rem; min-width: 0; }
+.match-row__teams { font-weight: var(--weight-semibold); }
+.match-row__time { font-size: var(--text-footnote); color: var(--label-2); }
+.match-row__panel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-top: 1px solid var(--separator); background: var(--surface); animation: panel-in var(--dur) var(--ease); }
+.match-row__panel[hidden] { display: none; }
+@keyframes panel-in { from { opacity: 0; translate: 0 -0.5rem; } }
+fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.choice { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap-min); font-size: var(--text-callout); cursor: pointer; }
+.choice input { flex: none; width: 1.375rem; height: 1.375rem; margin: 0; accent-color: var(--accent); }
+.field__count { align-self: flex-end; font-size: var(--text-footnote); color: var(--label-2); }
+
+/* Agents page: chat log + composer, and proposal / diff block. Opaque content, no glass. */
+.chat { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.chat__log { display: flex; flex-direction: column; gap: var(--space-2); min-height: 10rem; max-height: min(24rem, 50dvh); overflow-y: auto; padding: var(--space-3); background: var(--bg); border-radius: var(--radius-control); }
+.chat__empty { margin: auto; color: var(--label-2); text-align: center; }
+.chat__msg { max-width: 85%; padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); background: var(--fill); color: var(--label); }
+.chat__msg--user { align-self: flex-end; background: var(--accent); color: var(--on-accent); }
+.chat__who { display: block; font-size: var(--text-footnote); font-weight: var(--weight-bold); }
+.chat__composer { display: flex; flex-direction: column; gap: var(--space-3); }
+.proposal { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.proposal__title { font-size: var(--text-headline); font-weight: var(--weight-semibold); }
+.proposal__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.diff { display: block; margin: 0; padding: var(--space-3) 0; max-height: 20rem; overflow: auto; background: var(--bg); color: var(--label); border: 1px solid var(--control-edge); border-radius: var(--radius-control); font: var(--text-footnote)/1.5 var(--font-mono); tab-size: 2; white-space: pre; }
+.diff__line { display: block; min-width: max-content; padding: 0 var(--space-3); }
+.diff__line--add { background: color-mix(in srgb, var(--accent) 22%, var(--bg)); }
+.diff__line--del { background: color-mix(in srgb, var(--danger) 22%, var(--bg)); }
+.diff__line--hunk { color: var(--label-2); font-weight: var(--weight-bold); }
 
 /* Toggle switch: <button class="toggle" role="switch" aria-checked><span class="toggle__track"></span>label</button> */
 .toggle { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--tap-min); padding: 0; border: 0; background: none; color: var(--label); font: var(--weight-medium) var(--text-callout) var(--font); cursor: pointer; }

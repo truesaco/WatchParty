@@ -122,7 +122,8 @@ Set in Netlify → Site configuration → Environment variables. Give every vari
 |---|---|---|---|---|
 | `VITE_SUPABASE_URL` | Builds; Production (the only context in v1, D23) | browser (inlined at build time) | no | Supabase project URL. Vite writes it into the bundle, so it is a public build input. A changed value needs a new deploy (counts toward D3). |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Builds; Production | browser (inlined at build time) | no | Publishable key only. Never the service-role or secret key. RLS protects the data. |
-| `SUPABASE_URL` | Functions; Production (same project as `VITE_SUPABASE_URL`) | functions (`createClient`, doc 02 §5) | no | No prefix, so Vite never inlines it. No function needs the publishable key in v1. |
+| `SUPABASE_URL` | Functions; Production (same project as `VITE_SUPABASE_URL`) | functions (`createClient`, doc 02 §5) | no | No prefix, so Vite never inlines it. |
+| `SUPABASE_PUBLISHABLE_KEY` | Functions; Production | `/api/matches` only | no | Same value as `VITE_SUPABASE_PUBLISHABLE_KEY`. The public matches endpoint reads through the `matches: public read` policy with this key and never holds the service role; without it the endpoint answers 500 (fails closed). |
 | `SUPABASE_SERVICE_ROLE_KEY` | Functions | functions | **yes** | Bypasses RLS. Used only by functions: `refresh-matches-background`, `deploy-succeeded`, `requireAdmin` (role lookup), the rate-limit counters and the agent functions. Never in the browser. |
 | `TSDB_KEY` | Functions | functions | no | `123` for now. A premium key later. |
 | `ANTHROPIC_API_KEY` | Functions; Production only | `agent-chat`, `agent-job-background` | **yes** | **Not set in v1 (D20).** When added: Production context only (D21). doc 06 |
