@@ -189,18 +189,19 @@ Background functions return `202` immediately and **cannot return a body**. The 
 
 ### Auth redirect URLs per deploy context (D22)
 
-Supabase Auth redirects only to URLs on its **Redirect URLs** allow-list. Any other target falls back to the **Site URL**, so a missing entry shows up as a login that lands on the home page instead of the reset or return page. The app builds `redirectTo` from `window.location.origin` plus the route (`/auth/reset` for password reset, `resetPasswordForEmail(email, { redirectTo })`; the OAuth return route for `signInWithOAuth({ provider: 'google', options: { redirectTo } })`). Set these in each project under Authentication → URL Configuration.
+Supabase Auth redirects only to URLs on its **Redirect URLs** allow-list. When `redirectTo` is missing or not allowed, Auth falls back to the site root if that is allowed, otherwise to the **Site URL** (Supabase docs, via `knowledge/security-engineer/docs/04-supabase-auth-password-oauth.md`). So a missing entry shows up as a login that lands on the home page instead of the reset or return page, with no error. The app builds `redirectTo` from `window.location.origin` plus the route (`/auth/reset` for password reset, `resetPasswordForEmail(email, { redirectTo })`; `/auth/callback` for `signInWithOAuth({ provider: 'google', options: { redirectTo } })`). Set these in each project under Authentication → URL Configuration.
 
 | Context | Supabase project | Site URL | Redirect URLs allow-list |
 |---|---|---|---|
-| Production (`main`) | production | `https://<production URL>` | `https://<production URL>/auth/reset`; `https://<production URL>/<OAuth return route>` (route name not yet fixed in the docs; proposed `/auth/callback`); `http://localhost:8888/**` (`netlify dev`); `http://localhost:5173/**` only if Vite runs without `netlify dev` (Vite's default port, to verify in `vite.config`) |
-| Deploy Previews and branch deploys | **staging** only | `https://<production URL>` (one value per project; previews rely on the wildcard, not on the Site URL) | `https://deploy-preview-*--<site>.netlify.app/**` (Netlify's preview URL pattern and Supabase's wildcard syntax: **to verify**, the Supabase docs were not reachable when this was written); the same two localhost entries as production |
+| Production (`main`) | production | `https://<production URL>` | **Exact URLs only:** `https://<production URL>/auth/reset` and `https://<production URL>/auth/callback`. No wildcard and **no localhost** (security-engineer ruling, D22). |
+| Deploy Previews and branch deploys | **staging** only | `https://<production URL>` (one value per project; previews rely on the wildcard, not on the Site URL) | `https://deploy-preview-*--<site>.netlify.app/**` (the `*` takes the PR number, which has no `.` or `/`; Netlify's preview URL pattern is **to verify**); `http://localhost:8888/**` (`netlify dev`); `http://localhost:5173/**` if Vite runs on its default port (to verify in `vite.config`) |
+| Local `supabase start` | local stack | the local dev origin | the same localhost entries, set in the local stack's auth config (to verify; the file belongs to supabase-engineer) |
 
 Rules for the allow-list:
-- **Exact URLs** for production routes. Never `https://*.netlify.app/**` or any wildcard that covers other sites on the Netlify domain: a token sent to another site on the same domain is a sign-in hijack.
+- **Exact URLs** for production routes. Supabase recommends "setting the exact redirect URL path for your site URL in production". Never `https://*.netlify.app/**` or any wildcard that covers other sites on the Netlify domain: a token sent to another site on the same domain is a sign-in hijack.
+- **Wildcard syntax (sourced):** `*` does not cross `.` or `/`, and `**` matches anything, including `.` and `/`. Use `*` for a single value such as the PR number. The `https://**--<site>.netlify.app/**` example in Supabase's docs is broader than we need, so we don't use it.
 - **No preview wildcard in the production project.** Preview wildcards exist only in the staging project (D21 keeps previews away from production data).
-- Supabase's wildcard matching (to verify): `*` matches within one path segment and `**` across `/`. Test each entry with a real sign-up and reset in a Deploy Preview before relying on it.
-- The localhost entries follow the approved auth plan. Vera (security-engineer) reviews whether they belong in the production project or only in staging and the local `supabase start` stack.
+- Test each entry with a real sign-up and reset in a Deploy Preview before relying on it.
 
 **Google sign-in per project:** Google's authorized redirect URI is each project's Supabase callback (`https://<project-ref>.supabase.co/auth/v1/callback`). Google's client ID and secret go into the matching project's Auth → Providers → Google page, and nowhere in Netlify (§4). Production and staging each need their own provider setup.
 

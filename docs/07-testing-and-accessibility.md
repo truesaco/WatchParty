@@ -8,7 +8,7 @@ Where tests run (D17, no GitHub Actions CI in v1): **build** = inside `npm run b
 |---|---|---|---|
 | Unit | **Vitest** | Time helpers, TheSportsDB normalizer, round-selection logic, path allow-list, secret scanner, model mapping | build |
 | Database / RLS | **Supabase CLI** (`supabase start`, `supabase test db` with **pgTAP**), or supabase-js tests signed in as seeded users | The role matrix in doc 03, and the doc 06 §7 tables | session (Docker, or plain Postgres with `docs/scripts/`) |
-| Functions | Vitest + `fetch` mocks (or `msw`) | `/api/matches` cache headers, `requireAdmin` 401/403, rate limit 429, approve-flow stale detection, the GitHub call sequence, `deploy-succeeded` logging | build |
+| Functions | Vitest + `fetch` mocks (or `msw`) | `/api/matches` cache headers, `requireUser`/`requireAdmin` 401/403 matrix (§2 Auth), rate limit 429, approve-flow stale detection, the GitHub call sequence, `deploy-succeeded` logging | build |
 | End-to-end | **Playwright** with mobile emulation (`devices['iPhone 15']`, `devices['Pixel 7']`) against `netlify dev` | Core journeys, offline mode, install metadata | session |
 | Accessibility | **@axe-core/playwright** inside the e2e tests, plus manual screen-reader passes | WCAG 2.2 AA | session, plus before release |
 | Performance | Lighthouse CI (mobile) | Performance and accessibility ≥ 90 | session, before release |
@@ -183,5 +183,27 @@ In the development session, **before** pushing app changes to `main`:
 ```
 supabase start && supabase test db   (or plain Postgres + docs/scripts/)  → playwright (mobile projects, axe) against netlify dev → lighthouse (mobile)
 ```
+
+### Auth build checklist (D22)
+
+The one place for the auth build items. Tick each when it is done and verified.
+
+- [ ] `netlify/functions/_shared/auth.ts` exports `requireUser` and `requireAdmin` exactly as in doc 06 §6 (Bearer parse, `auth.getUser`, `profiles.role` read on every request, 401/403 with `no-store` and a generic body). Every user-facing function calls one of them. The function matrix and the route-coverage guard in §2 pass inside `npm run build`.
+- [ ] Missing profile returns **401** (D22). Doc 06 §6's sample code currently throws 403 for that case: fix the doc or the code so they agree before the tests are written.
+- [ ] Supabase dashboard settings per project (production and staging), from doc 05 §8: Email provider on, **Confirm email off**, **minimum password length 12**, Google provider on (client ID and secret pasted only in the dashboard), manual identity linking off, leaked-password protection off or on per plan, rate limits at their defaults. Local `supabase/config.toml` matches (§2 C).
+- [ ] Env vars (doc 05 §4): the browser has only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Functions have `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secret) and `INTERNAL_JOB_SECRET` (secret, different per context). The Google client secret and the SMTP password are in no Netlify variable and not in the repo. `npm run build` secret scan passes on `dist/`.
+- [ ] Redirect URLs (doc 05 §7): production has exact URLs `/auth/reset` and `/auth/callback` and **no wildcard, no `*.netlify.app`**. Preview wildcards only in staging. Test each entry with a real sign-up and reset in a Deploy Preview, because the wildcard syntax is still **to verify**. Google's authorized redirect URI is the project's Supabase `/auth/v1/callback`.
+- [ ] Headers (doc 05 §5): `/auth/*` returns `Cache-Control: no-store` and `Referrer-Policy: no-referrer` (verify on the SPA-rewritten route). CSP `connect-src` allows the project host (and the staging host in previews).
+- [ ] Service worker never caches `/auth/*` or `<project-ref>.supabase.co/auth/v1/*` (doc 04).
+- [ ] **Custom SMTP configured before real users (F1).** Without it, Supabase's built-in mail only reaches team addresses and Forgot password silently does nothing for fans and owners. Send a real reset to an outside address (Gmail and an iCloud address) and confirm it arrives, is not in spam, and the link works. Blocks release.
+- [ ] Admin promotion only through `supabase/manual/promote-admin.sql` (D21), after checking `auth.identities` (doc 05 §8). No real email committed.
+- [ ] Open items recorded as risks, not forgotten: Confirm email off, no CAPTCHA, sign-up reveals existing emails (doc 05 §8 "Accepted risks").
+
+### Definition of done for the D22 auth change
+
+Docs and SQL only, so no deploy and no Netlify credit is spent (D3). A change is done when:
+- **Verified now:** the psql smoke test: run `docs/scripts/supabase-auth-stub.sql`, then `supabase/migrations/*.sql`, then `docs/scripts/rls-smoke.sql` with `ON_ERROR_STOP 0`, and compare with the expected list at the top of the smoke file (14 errors, the listed results). This covers the RLS and trigger rows in §2 A, on plain Postgres 16 with a stub for `auth`.
+- **Not verifiable until the app exists:** the function matrix (needs `_shared/auth.ts` and the handlers), every Playwright journey and axe scan (needs the screens, local Supabase config and a CSP that allows the local origin), the reset link and mail-catcher steps (the tool and template are **to verify**), the custom SMTP delivery, the dashboard settings and redirect URLs, the Lighthouse run, and the real-device Google round trip on iPhone and Android. Also not covered by the stub: real `supabase test db` behaviour of `auth.uid()`, EXECUTE grants for `anon` under Supabase's default privileges, and the real signup trigger path through GoTrue. Re-run those with `supabase start` once Docker is available.
+- Doc conflicts found while writing this plan are listed in the QA hand-off and must be fixed by their owners.
 
 Agent Console commits get only the build gate. That is acceptable because agents cannot change `supabase/**`, `netlify/**`, `scripts/**`, `docs/scripts/**`, `docs/decisions.md` or dependencies (doc 06 §6, D19). A GitHub Actions CI running all of this on every pull request is a future improvement.

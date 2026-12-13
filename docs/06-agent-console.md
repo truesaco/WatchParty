@@ -366,3 +366,4 @@ revoke execute on function public.admin_set_credits_over_80 from public, anon;
 - [ ] `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` set in the Production context only when they're added (D21).
 - [ ] Allow-list unit tests cover traversal (`../`, `%2e%2e`, absolute paths, `netlify/functions/agent-approve.mts`, `.github/workflows/x.yml`) and the D19 entries (`docs/decisions.md`, `docs/scripts/check-thesportsdb.sh`).
 - [ ] Secret scan of `dist/` inside `npm run build`, so a hit fails the Netlify build (no GitHub Actions CI in v1, D17).
+- [ ] Auth (D22): the full auth build checklist, including the shared `requireUser`/`requireAdmin`, the Supabase settings, env vars, redirect URLs and custom SMTP, is in doc 07 §4 "Auth build checklist". Console-specific: every `/api/agent/*` function passes the 401/403 matrix in doc 07 §2, and a missing profile returns 401.
