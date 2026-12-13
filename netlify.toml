@@ -11,6 +11,12 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # Netlify's secret scanner: the Supabase URL and publishable key are PUBLIC and must be in the built site
+  # (the browser needs them, D22). Smart detection guessed they were secrets and blocked the deploy, so it is
+  # off; real secrets (service role, INTERNAL_JOB_SECRET) are still caught by Netlify's scan of variables
+  # marked secret and by our own scripts/scan-secrets.mjs, which runs in every build.
+  SECRETS_SCAN_SMART_DETECTION_ENABLED = "false"
+  SECRETS_SCAN_OMIT_KEYS = "VITE_SUPABASE_URL,VITE_SUPABASE_PUBLISHABLE_KEY,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,TSDB_KEY"
 
 [functions]
   node_bundler = "esbuild"
