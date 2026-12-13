@@ -1,5 +1,6 @@
 -- RLS smoke test for docs/03 (schema in supabase/migrations/). Run as a superuser, in this order:
 --   docs/scripts/supabase-auth-stub.sql -> supabase/migrations/*.sql -> this file.
+-- (D23: admin steps send a Google-shaped JWT via request.jwt.claims. The password-only admin cases are in tests/rls/admin-d23-d24.sql, run by tests/rls/run.sh.)
 -- Run it with psql WITHOUT ON_ERROR_STOP (the errors below are the point). Expected, in order, exactly 18 errors:
 --   1 owner A self-feature           'Only an admin can change status, featured or owner'
 --   2 owner A role change            'permission denied for table profiles'
@@ -42,12 +43,13 @@ set request.jwt.claim.sub='00000000-0000-0000-0000-00000000000b';
 select 'B sees venues', count(*) from venues;
 update venues set name='hacked' returning 'B UPDATED (BAD)';
 insert into venue_matches(venue_id,match_id,sound_on) select id,'2494142',false from venues;  -- 0 rows visible
--- admin approves and features
+-- admin approves and features (the admin signs in with Google: amr has method 'oauth', D23; tests/rls/ covers the password case)
 set request.jwt.claim.sub='00000000-0000-0000-0000-0000000000ad';
+set request.jwt.claims='{"sub":"00000000-0000-0000-0000-0000000000ad","amr":[{"method":"oauth","timestamp":1}]}';  -- admin = Google session (D23)
 select public.admin_set_featured((select id from venues limit 1), true);
 update venues set status='approved' returning 'admin approved', status, is_featured;
 -- anon reads
-reset request.jwt.claim.sub; set role anon;
+reset request.jwt.claim.sub; reset request.jwt.claims; set role anon;
 select 'anon sees', name, is_featured from venues;
 select 'anon in Miami', name, city, featured, sound_on, special from venues_for_match('2494142', 'Miami');
 select 'anon all cities', count(*) from venues_for_match('2494142');
@@ -67,9 +69,10 @@ insert into deploy_log(deploy_id,commit_ref,context) values ('d1','abc','product
 select 'deploys this month', public.deploys_this_month();
 select 'usage', public.bump_usage('00000000-0000-0000-0000-00000000000a','chat',date_trunc('hour',now())), public.bump_usage('00000000-0000-0000-0000-00000000000a','chat',date_trunc('hour',now()));
 reset role; set role authenticated; set request.jwt.claim.sub='00000000-0000-0000-0000-0000000000ad';
+set request.jwt.claims='{"sub":"00000000-0000-0000-0000-0000000000ad","amr":[{"method":"oauth","timestamp":1}]}';  -- admin = Google session (D23)
 select public.admin_set_credits_over_80(true);
 select 'admin sees budget', credits_over_80 from deploy_budget;
-set request.jwt.claim.sub='00000000-0000-0000-0000-00000000000a';
+reset request.jwt.claims; set request.jwt.claim.sub='00000000-0000-0000-0000-00000000000a';
 select public.admin_set_credits_over_80(false);                       -- expect forbidden
 select 'owner sees deploy_log rows', count(*) from deploy_log;        -- expect 0
 
@@ -104,13 +107,14 @@ set request.jwt.claim.sub='00000000-0000-0000-0000-00000000000a';
 select 'owner A sees profiles (expect 1)', count(*) from profiles;
 -- admin: reads all profiles; admin_set_role refuses admin (D21), works for owner/fan
 set request.jwt.claim.sub='00000000-0000-0000-0000-0000000000ad';
+set request.jwt.claims='{"sub":"00000000-0000-0000-0000-0000000000ad","amr":[{"method":"oauth","timestamp":1}]}';  -- admin = Google session (D23)
 select 'admin sees profiles (expect 7)', count(*) from profiles;
 select public.admin_set_role('00000000-0000-0000-0000-00000000000c','admin');   -- expect error: admin roles are changed only in the SQL editor
 select public.admin_set_role('00000000-0000-0000-0000-0000000000ad','fan');     -- expect same error (cannot demote an admin)
 select public.admin_set_role('00000000-0000-0000-0000-0000000000a9','owner');
 select 'admin_set_role to owner ok', role from profiles where id='00000000-0000-0000-0000-0000000000a9';
 -- anon: no profiles at all
-reset request.jwt.claim.sub; set role anon;
+reset request.jwt.claim.sub; reset request.jwt.claims; set role anon;
 select 'anon sees profiles (expect 0)', count(*) from profiles;       -- RLS: no policy for anon
 insert into profiles(id) values (gen_random_uuid());                  -- expect permission denied (insert revoked)
 reset role;

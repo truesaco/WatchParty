@@ -1,0 +1,26 @@
+{
+ "events": [
+  {
+   "idEvent": "2494142",
+   "strEvent": "Arsenal vs Bournemouth",
+   "idLeague": "4328",
+   "strLeague": "English Premier League",
+   "strSeason": "2026-2027",
+   "intRound": "15",
+   "strHomeTeam": "Arsenal",
+   "strAwayTeam": "Bournemouth",
+   "idHomeTeam": "133604",
+   "idAwayTeam": "134301",
+   "strTimestamp": "2026-12-13T14:00:00",
+   "dateEvent": "2026-12-13",
+   "strTime": "14:00:00",
+   "strVenue": "Emirates Stadium",
+   "strStatus": "NS",
+   "strPostponed": "no",
+   "strHomeTeamBadge": "https://r2.thesportsdb.com/images/media/team/badge/uyhbfe1612467038.png",
+   "strAwayTeamBadge": "https://r2.thesportsdb.com/images/media/team/badge/y08nak1534071116.png",
+   "strTimeLocal": null,
+   "dateEventLocal": null
+  }
+ ]
+}

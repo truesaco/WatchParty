@@ -1,0 +1,159 @@
+/* WatchParty design tokens. Liquid Glass-inspired (no Apple assets). Owner: Sable.
+ * Light is default; dark via prefers-color-scheme. Glass = navigation and controls ONLY; content stays opaque.
+ *
+ * CONTRAST (WCAG 2.2 AA; ratios hand-computed with the WCAG relative-luminance formula, see
+ * knowledge/.../examples/01-contrast-over-glass.mjs to re-run. Glass rows use the WORST flat backdrop
+ * that can scroll under it: black in light mode, white in dark mode, at glass alpha .80)
+ *   pair                                   light     dark
+ *   --label on --surface                   21.0      15.4
+ *   --label on --bg                        18.8      17.2
+ *   --label-2 on --surface                 10.9      9.9
+ *   --label-2 on --fill                    8.7       7.7
+ *   --accent text on --surface             6.5       8.8
+ *   --accent text on --bg                  5.8       9.9
+ *   --on-accent on --accent (buttons)      6.5       11.0
+ *   --danger text on --surface             6.5       6.7
+ *   --on-danger on --danger (button)       6.5       8.0
+ *   --featured-ink on --featured-bg        6.1       9.5
+ *   --ok-ink on --ok-bg (Sound on pill)    5.7       >7
+ *   --label on glass (worst backdrop)      12.9      9.1
+ *   --label-2 on glass (worst backdrop)    6.8       5.8
+ *   --accent on glass (UI parts only, >=3) 4.1       5.2   (never used for small text on glass)
+ *   --control-edge (input border) on surface  3.7    4.4   (UI part, needs 3:1)
+ *   --focus ring on --bg                   5.3       7.5
+ * Rule: on glass use only --label / --label-2 for text. */
+:root {
+  color-scheme: light dark;
+  /* Brand */
+  --brand: #0b1f14;                 /* pitch green: theme-color, manifest, brand surfaces */
+  --on-brand: #ffffff;
+  /* Semantic color, light */
+  --bg: #f2f2f7;
+  --surface: #ffffff;               /* content layer: always opaque */
+  --surface-elevated: #ffffff;      /* sheets, toasts, solid glass fallback */
+  --fill: #e5e5ea;                  /* chips, pills, skeleton base, segmented track */
+  --label: #000000;
+  --label-2: #3c3c43;
+  --separator: #d1d1d6;             /* decorative only */
+  --control-edge: #85858b;          /* input borders, toggle off track (>=3:1) */
+  --accent: #1b6b3a;
+  --on-accent: #ffffff;
+  --focus: #0a5fd1;
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+  --featured-bg: #fff1d6;
+  --featured-ink: #8a4b00;
+  --featured-edge: #e0a030;
+  --ok-bg: #e3f4ea;
+  --ok-ink: #1b6b3a;
+  --info-bg: #e4eefc;
+  --info-ink: #0b3d8c;              /* on --info-bg 8.4 */
+  --warn-bg: #fff1d6;
+  --warn-ink: #6b3a00;              /* on --warn-bg 7.9 */
+  --off-bg: #e5e5ea;
+  --off-ink: #3c3c43;
+  /* Liquid Glass material (regular). Tint is an rgb triplet so alpha can be forced to 1 for fallbacks. */
+  --glass-tint: 255 255 255;
+  --glass-alpha: 0.8;
+  --glass-blur: 24px;
+  --glass-saturate: 180%;
+  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.35);
+  --glass-line: rgb(0 0 0 / 0.12);
+  --glass-bg: rgb(var(--glass-tint) / var(--glass-alpha));
+  --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  /* Type: Large Title 34 / Title 22 / Headline 17 sb / Body 17 / Callout 16 / Footnote 13 / Caption 12 (rem) */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-large-title: 2.125rem;
+  --text-title: 1.375rem;
+  --text-headline: 1.0625rem;
+  --text-body: 1.0625rem;
+  --text-callout: 1rem;
+  --text-footnote: 0.8125rem;
+  --text-caption: 0.75rem;
+  --leading: 1.4;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  /* Space (8-pt grid), radius, size */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-sheet: 24px;
+  --radius-pill: 999px;
+  --tap-min: 44px;
+  --container: 45rem;               /* 720px */
+  --gutter: 1rem;
+  /* Elevation */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.06);
+  --shadow-float: 0 8px 28px rgb(0 0 0 / 0.14), 0 2px 6px rgb(0 0 0 / 0.08);
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur: 220ms;
+  --dur-slow: 340ms;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1f14;
+    --surface: #14291d;
+    --surface-elevated: #1b3526;
+    --fill: #2a3a30;
+    --label: #ffffff;
+    --label-2: #c9d1cc;
+    --separator: #35493c;
+    --control-edge: #7d8c83;
+    --accent: #4ade80;
+    --on-accent: #04140b;
+    --focus: #5db1ff;
+    --danger: #ff8a80;
+    --on-danger: #1a0000;
+    --featured-bg: #3a2a00;
+    --featured-ink: #ffcf66;
+    --featured-edge: #8a6a1c;
+    --ok-bg: #12402a;
+    --ok-ink: #8ef0b4;
+    --info-bg: #12304f;
+    --info-ink: #b9d9ff;
+    --warn-bg: #3a2a00;
+    --warn-ink: #ffcf66;
+    --off-bg: #2a3a30;
+    --off-ink: #c9d1cc;
+    --glass-tint: 11 31 20;
+    --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.14);
+    --glass-line: rgb(255 255 255 / 0.14);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-float: 0 8px 28px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.4);
+  }
+}
+/* Fallback 1: no backdrop-filter support -> opaque material. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-alpha: 1; --glass-filter: none; }
+}
+/* Fallback 2: Reduce Transparency -> opaque material, no blur. */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass-alpha: 1; --glass-filter: none; }
+}
+/* Increased contrast: stronger edges. */
+@media (prefers-contrast: more) {
+  :root { --separator: var(--control-edge); --glass-line: var(--control-edge); }
+}
+/* Reduced motion: no animation or transition anywhere. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0.01ms; --dur: 0.01ms; --dur-slow: 0.01ms; }
+}
+/* Material utility: the only place backdrop-filter is applied. */
+.glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-edge);
+}

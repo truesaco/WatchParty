@@ -1,0 +1,26 @@
+{
+ "events": [
+  {
+   "idEvent": "2500200",
+   "strEvent": "",
+   "idLeague": "5515",
+   "strLeague": "WC Qualifying CONMEBOL",
+   "strSeason": "2026",
+   "intRound": "3",
+   "strHomeTeam": "Peru",
+   "strAwayTeam": "Bolivia",
+   "idHomeTeam": "",
+   "idAwayTeam": "",
+   "strTimestamp": "2026-12-16T00:30:00",
+   "dateEvent": "2026-12-16",
+   "strTime": "",
+   "strVenue": "",
+   "strStatus": "NS",
+   "strPostponed": "no",
+   "strHomeTeamBadge": "",
+   "strAwayTeamBadge": "",
+   "strTimeLocal": null,
+   "dateEventLocal": null
+  }
+ ]
+}

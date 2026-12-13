@@ -1,0 +1,26 @@
+{
+ "events": [
+  {
+   "idEvent": "2500100",
+   "strEvent": "",
+   "idLeague": "4562",
+   "strLeague": "International Friendlies",
+   "strSeason": "2026",
+   "intRound": "0",
+   "strHomeTeam": "USA",
+   "strAwayTeam": "Jamaica",
+   "idHomeTeam": "",
+   "idAwayTeam": "",
+   "strTimestamp": "2026-12-13T20:30:00",
+   "dateEvent": "2026-12-13",
+   "strTime": "",
+   "strVenue": "Chase Stadium",
+   "strStatus": "NS",
+   "strPostponed": "no",
+   "strHomeTeamBadge": "",
+   "strAwayTeamBadge": "",
+   "strTimeLocal": null,
+   "dateEventLocal": null
+  }
+ ]
+}

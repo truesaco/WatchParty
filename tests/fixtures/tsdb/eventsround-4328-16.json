@@ -1,0 +1,26 @@
+{
+ "events": [
+  {
+   "idEvent": "2494152",
+   "strEvent": "Liverpool vs Wolves",
+   "idLeague": "4328",
+   "strLeague": "English Premier League",
+   "strSeason": "2026-2027",
+   "intRound": "16",
+   "strHomeTeam": "Liverpool",
+   "strAwayTeam": "Wolves",
+   "idHomeTeam": "",
+   "idAwayTeam": "",
+   "strTimestamp": "2026-12-19T12:30:00",
+   "dateEvent": "2026-12-19",
+   "strTime": "",
+   "strVenue": "Anfield",
+   "strStatus": "NS",
+   "strPostponed": "no",
+   "strHomeTeamBadge": "https://r2.thesportsdb.com/images/media/team/badge/uvxuqq1448813372.png",
+   "strAwayTeamBadge": "https://r2.thesportsdb.com/images/media/team/badge/wolves.png",
+   "strTimeLocal": null,
+   "dateEventLocal": null
+  }
+ ]
+}

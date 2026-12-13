@@ -1,0 +1,92 @@
+# Local development stack: `supabase start` (Docker). This file never touches the hosted project:
+# production settings live in the Supabase dashboard (D22, D23: one hosted project, no staging).
+# Secrets are never written here. Put the Google values in supabase/.env (git-ignored by `.env`), e.g.
+#   GOOGLE_CLIENT_ID=local-dummy
+#   GOOGLE_CLIENT_SECRET=local-dummy
+# Dummy values are enough for tests: they only need `/auth/v1/authorize` to redirect towards Google.
+# The real Google flow is never run in automated tests. Tested against: not run here (no Docker/CLI in the
+# build sandbox), keys follow the CLI's documented config; run `supabase start` once and fix any warning it prints.
+
+project_id = "watchparty"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+# Match the hosted project's Postgres major version (Dashboard > Settings > Infrastructure). To verify.
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+# The demo venues (D9) are run by hand: supabase/manual/seed-demo-venues.sql. No automatic seed.
+enabled = false
+
+[studio]
+enabled = true
+port = 54323
+
+# Email catcher for the forgot-password test (Mailpit in recent CLI versions, Inbucket in older ones;
+# the section is still called [inbucket]). Web UI: http://127.0.0.1:54324
+[inbucket]
+enabled = true
+port = 54324
+
+# Not used by v1.
+[storage]
+enabled = false
+[realtime]
+enabled = false
+[edge_runtime]
+enabled = false
+[analytics]
+enabled = false
+
+[auth]
+enabled = true
+# Local front end (Vite dev server, preact). Production uses its own exact URLs in the dashboard (D22, D23).
+site_url = "http://127.0.0.1:5173"
+# Exact URLs only, no wildcards (D22): the OAuth return and the password reset page, on both loopback names.
+additional_redirect_urls = [
+  "http://127.0.0.1:5173/auth/callback",
+  "http://127.0.0.1:5173/auth/reset",
+  "http://localhost:5173/auth/callback",
+  "http://localhost:5173/auth/reset",
+]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+enable_anonymous_sign_ins = false
+enable_manual_linking = false
+# D22: minimum password length 12.
+minimum_password_length = 12
+password_requirements = ""
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+# D22: email confirmation is OFF in v1 (turn it on before public launch).
+enable_confirmations = false
+# Forgot password sends a token_hash link to /auth/reset (doc 05 §4.4). Production: paste the same
+# HTML into Dashboard > Authentication > Email Templates > Reset Password.
+[auth.email.template.recovery]
+subject = "Reset your WatchParty password"
+content_path = "./supabase/templates/recovery.html"
+
+# No magic link, no phone, no anonymous users (D22).
+[auth.sms]
+enable_signup = false
+
+# Continue with Google (D22). Admins must sign in this way (D23: is_admin() needs amr method 'oauth').
+[auth.external.google]
+enabled = true
+client_id = "env(GOOGLE_CLIENT_ID)"
+secret = "env(GOOGLE_CLIENT_SECRET)"
+skip_nonce_check = false

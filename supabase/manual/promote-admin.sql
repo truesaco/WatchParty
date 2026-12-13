@@ -9,9 +9,10 @@
 --            type the real address only in the SQL editor, and never save it back.
 -- WARNING 3: This is the ONLY way to create or remove an admin. The
 --            admin_set_role() RPC refuses to grant, change or remove admin.
--- WARNING 4: The person must have signed up first (email+password or Google),
---            so that an auth.users row and a profile exist. Sign-up always
---            creates role 'fan'. Metadata can never grant a role.
+-- WARNING 4: The person must have signed up first, so that an auth.users row and a profile
+--            exist, AND must have signed in with Google at least once (D23: admin pages and
+--            admin actions need a Google session; the script refuses without a 'google'
+--            identity). Sign-up always creates role 'fan'. Metadata can never grant a role.
 -- Runs as the `postgres` role in the SQL editor (bypasses RLS and column grants).
 -- WARNING 5: SAFETY SWITCHES. This script refuses to promote until you have read the
 --            login identities in step 2 and set `confirmed` to true in step 1.
@@ -54,6 +55,7 @@ declare
   v_id uuid;
   v_confirmed boolean;
   v_has_email_identity boolean;
+  v_has_google_identity boolean;
 begin
   select u.id, t.confirmed into v_id, v_confirmed
     from auth.users u join promote_target t on lower(u.email) = lower(t.email);
@@ -62,6 +64,13 @@ begin
   end if;
   select exists (select 1 from auth.identities where user_id = v_id and provider = 'email')
     into v_has_email_identity;
+  -- D23: admin pages and admin actions need a Google session (is_admin() checks the token's amr). An admin
+  -- without a Google identity could never use the role, so refuse until the person has signed in with Google once.
+  select exists (select 1 from auth.identities where user_id = v_id and provider = 'google')
+    into v_has_google_identity;
+  if not v_has_google_identity then
+    raise exception 'REFUSED (D23): this user has no Google identity. Admins sign in with Google. Ask them to use Continue with Google once (same email), then run this again.';
+  end if;
   if v_has_email_identity and not v_confirmed then
     raise exception 'REFUSED: this user has an email (password) identity. Check step 2: did the person create it themselves? If yes, set confirmed to true in step 1 and run again.';
   end if;

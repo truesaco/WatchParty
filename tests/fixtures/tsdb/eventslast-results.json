@@ -1,0 +1,26 @@
+{
+ "results": [
+  {
+   "idEvent": "2400001",
+   "strEvent": "",
+   "idLeague": "4562",
+   "strLeague": "International Friendlies",
+   "strSeason": "2026",
+   "intRound": "0",
+   "strHomeTeam": "Panama",
+   "strAwayTeam": "Peru",
+   "idHomeTeam": "",
+   "idAwayTeam": "",
+   "strTimestamp": "2026-12-09T23:00:00",
+   "dateEvent": "",
+   "strTime": "",
+   "strVenue": "",
+   "strStatus": "FT",
+   "strPostponed": "no",
+   "strHomeTeamBadge": "",
+   "strAwayTeamBadge": "",
+   "strTimeLocal": null,
+   "dateEventLocal": null
+  }
+ ]
+}

@@ -18,9 +18,9 @@ Sources: Netlify docs on [Functions overview](https://docs.netlify.com/build/fun
 │ Functions (Node, server-only env vars):                                        │
 │   GET  /api/matches              public, CDN-cached, reads Supabase            │
 │   refresh-matches (scheduled) ─► refresh-matches-background (15 min) ─► TheSportsDB │
-│   /api/agent/*                   admin only (doc 06) ─► Claude API, GitHub API │
+│   /api/agent-*                   admin only (doc 06) ─► Claude API, GitHub API │
 │   deploy-succeeded (event)       logs each production deploy (D16)             │
-│ Blobs: tsdb raw cache, paused agent job state (counters live in Supabase)      │
+│ No Netlify Blobs in v1: job state and counters live in Supabase (ADR 0003)     │
 └────────────────────────────────────────────────────────────────────────────────┘
                  │ service-role key (server only)         ▲ git push to main
                  ▼                                        │ (auto build + deploy)
@@ -41,10 +41,11 @@ Why this split:
 ├─ .claude/agents/*.md           ← agent definitions (doc 06)
 ├─ docs/adr/NNNN-*.md            ← architecture decision records (D15 → ADR 0001)
 ├─ index.html, src/              ← front end (Vite + a light framework, e.g. Preact/React/Svelte)
-│   ├─ lib/time.ts               ← UTC → America/New_York helpers (doc 02)
-│   ├─ lib/supabase.ts           ← createClient(VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY)
-│   ├─ routes/ (matches, match/:id, owner/*, admin/*, admin/agents)
-│   └─ sw.ts                     ← Workbox service worker (doc 04)
+│   ├─ app.tsx                   ← router shell; every route is a lazy chunk
+│   ├─ lib/ (supabase.ts, time.ts, i18n.ts, auth.ts, leagues.ts)   ← shared, no UI
+│   ├─ components/               ← shared UI + screen helpers; matchesData.ts is the one /api/matches client
+│   ├─ routes/ (home, match, auth/*, account, owner, admin/index, admin/agents/*, info pages)
+│   └─ pwa/                      ← service worker registration (doc 04; Workbox generateSW in vite.config.ts)
 ├─ public/ (manifest.webmanifest, icons/, screens/)
 ├─ netlify/functions/
 │   ├─ matches.mts
@@ -53,10 +54,12 @@ Why this split:
 │   ├─ deploy-succeeded.mts             (event function: logs production deploys, D16)
 │   ├─ agent-list.mts, agent-chat.mts, agent-job-start.mts, agent-job-background.mts,
 │   │  agent-job-status.mts, agent-approve.mts
-│   └─ _shared/ (auth.ts, ratelimit.ts, github.ts, allowlist.ts, tsdb.ts)
-├─ scripts/ (build-agents.mjs, scan-secrets.mjs, check-architecture.mjs)   ← run by npm run build
+│   └─ _shared/ (auth.ts, ratelimit.ts, github.ts, allowlist.ts, claude.ts, jobs.ts, tsdb.ts)
+├─ scripts/ (build-agents.mjs, check-architecture.mjs, write-csp.mjs, scan-secrets.mjs)   ← run by npm run build
+├─ generated/agents.json        ← written by build-agents.mjs (gitignored, D10)
 ├─ supabase/migrations/20261212000000_auth_profiles_roles.sql  ← schema, roles, RLS (doc 03 summarises it)
 ├─ supabase/migrations/20261212000001_agent_console.sql       ← doc 06 §7 tables
+├─ supabase/migrations/20261213000000_admin_google_deploy_count.sql ← D23 is_admin(), admin_add_match, D24 count
 ├─ supabase/manual/promote-admin.sql     ← run by hand in the SQL editor: the only way to make an admin (D21, D22)
 ├─ supabase/manual/seed-demo-venues.sql  ← "(Demo)" venues (D9), run by hand
 ├─ tests/ (unit, functions, rls, e2e, fixtures/tsdb)   ← doc 07
@@ -67,20 +70,28 @@ Why this split:
 
 ```toml
 [build]
-  command   = "npm run build"        # build-agents → typecheck → vitest → architecture check → vite → secret scan (D17)
+  command   = "npm run build"        # build-agents → typecheck → vitest → architecture check → vite → write-csp → secret scan (D17)
   publish   = "dist"
   # D3: skip builds (and deploy credits) when only docs, agent files or supabase/ (applied by hand) changed. Exit 0 = skip.
   # It must sit in [build]: Netlify ignores it anywhere else.
   ignore    = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)docs' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)*.md' ':(exclude)knowledge' ':(exclude)supabase'"
 
+[build.environment]
+  NODE_VERSION = "22"
+
 [functions]
   node_bundler   = "esbuild"
-  included_files = ["generated/agents.json", "src/**", "public/**", "docs/**", "tests/**", "index.html"]  # D4: source snapshot for agent jobs
+  # No global included_files: Netlify concatenates [functions] and [functions."name"] lists, so a global
+  # list would ship the snapshot and the system prompts in every function. agents.json is imported (bundled).
 
-[[redirects]]                        # clean API paths
-  from = "/api/*"
-  to   = "/.netlify/functions/:splat"
-  status = 200
+[functions."agent-chat"]             # system prompts (agent file bodies), server only
+  included_files = [".claude/agents/*.md"]
+
+[functions."agent-job-background"]   # prompts + the allow-listed source snapshot the job tools read (D4)
+  included_files = [".claude/agents/*.md", "src/**", "public/**", "docs/**", "tests/**", "index.html"]
+
+# No /api/* redirect: each function that serves a public path declares `config.path` (matches.mts, agent-*).
+# No [[headers]] either: every header comes from dist/_headers (ADR 0002).
 
 [[redirects]]                        # SPA fallback
   from = "/*"
@@ -88,15 +99,16 @@ Why this split:
   status = 200
 ```
 
-(With the modern Functions API you can declare `export const config = { path: '/api/matches' }` in each function instead of the redirect.)
+Every function that serves an `/api/*` path declares `export const config = { path: '/api/...' }`, so there is no `/api/*` redirect. Agent paths as built: `/api/agent-list`, `/api/agent-chat`, `/api/agent-job-start`, `/api/agent-job-status`, `/api/agent-approve` (doc 06 §2). Background functions have no path and are started at `/.netlify/functions/<name>` with `INTERNAL_JOB_SECRET`. **To verify on the first deploy:** that a `config.path` function wins over the SPA fallback (`curl -sI <site>/api/matches`), and that `included_files` land under the function's working directory (`process.cwd()`), which `loadSystemPrompt` and the job snapshot rely on.
 
 ## 3. Main data flows
 
 **Match feed (server → DB → CDN → phone)**
 1. Every 6 h (decision D3) the scheduled function `refresh-matches` (30 s limit) calls `refresh-matches-background` and returns.
-2. The background function makes about 36 paced TheSportsDB calls (doc 02 §2), saves raw JSON to Blobs and upserts normalized rows into `matches` with the service-role key.
+2. The background function makes about 36 paced TheSportsDB calls (doc 02 §2) and upserts normalized rows into `matches` with the service-role key. It skips the run when the newest `matches.updated_at` is under 30 minutes old (cooldown). No raw-response copy is kept in v1 (no Blobs, ADR 0003).
 3. `GET /api/matches?from=now&days=10&league=…` reads Supabase and responds with `Netlify-CDN-Cache-Control: public, durable, max-age=300, stale-while-revalidate=3600` and `Netlify-Vary: query=from|days|league`. **It reads only those three parameters and ignores all others (D21)**: `from` must be `now` (anything else → `now`), `days` an integer 1–14 (else 10), `league` one of the configured league IDs (else all). Because the cache key uses only those three, a stranger adding random parameters gets the cached answer and doesn't run the function.
 4. The phone's service worker caches it stale-while-revalidate. The UI groups it by Eastern-time day.
+5. The app has one client for it, `src/components/matchesData.ts`, which always asks `?days=14` (one CDN cache entry for every screen) and keeps the answer in memory for 5 minutes, so Home, Match and Owner share one fetch. The Match page falls back to a direct `matches` read (public RLS) only for an ID that is not in the list. A match an admin adds by hand (D8) appears in `/api/matches` once the CDN entry is refreshed (5 minutes), and on a phone one load later, because the service worker serves its stale copy first. There is no cache purge in v1.
 
 **Fan picks a match**
 1. The fan opens a match and, if they want, picks a city (default "All cities", D18). The app never asks for location.
@@ -121,13 +133,16 @@ Set in Netlify → Site configuration → Environment variables. Give every vari
 |---|---|---|---|---|
 | `VITE_SUPABASE_URL` | Builds; Production (the only context in v1, D23) | browser (inlined at build time) | no | Supabase project URL. Vite writes it into the bundle, so it is a public build input. A changed value needs a new deploy (counts toward D3). |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Builds; Production | browser (inlined at build time) | no | Publishable key only. Never the service-role or secret key. RLS protects the data. |
-| `SUPABASE_URL` | Functions; Production (same project as `VITE_SUPABASE_URL`) | functions (`createClient`, doc 02 §5) | no | No prefix, so Vite never inlines it. No function needs the publishable key in v1. |
+| `SUPABASE_URL` | Functions; Production (same project as `VITE_SUPABASE_URL`) | functions (`createClient`, doc 02 §5) | no | No prefix, so Vite never inlines it. |
+| `SUPABASE_PUBLISHABLE_KEY` | Functions; Production | `/api/matches` only | no | Same value as `VITE_SUPABASE_PUBLISHABLE_KEY`. The public matches endpoint reads through the `matches: public read` policy with this key and never holds the service role; without it the endpoint answers 500 (fails closed). |
 | `SUPABASE_SERVICE_ROLE_KEY` | Functions | functions | **yes** | Bypasses RLS. Used only by functions: `refresh-matches-background`, `deploy-succeeded`, `requireAdmin` (role lookup), the rate-limit counters and the agent functions. Never in the browser. |
 | `TSDB_KEY` | Functions | functions | no | `123` for now. A premium key later. |
 | `ANTHROPIC_API_KEY` | Functions; Production only | `agent-chat`, `agent-job-background` | **yes** | **Not set in v1 (D20).** When added: Production context only (D21). doc 06 |
 | `GITHUB_TOKEN` | Functions; Production only | agent-approve **only** | **yes** | One fine-grained PAT: this repo only, Contents read/write (D4). **Not set in v1 (D20).** When added: Production context only (D21). |
-| `GITHUB_REPO` | Functions | agent functions | no | `truesaco/WatchParty` |
+| `SITE_ID` | Functions; Production | `deploy-succeeded` (D24 item 3) | no | The Netlify site ID, set explicitly. The function inserts a `deploy_log` row only when the event's `site_id` equals it; unset means no rows (fails closed). Whether Netlify also injects it at runtime is to verify. |
 | `INTERNAL_JOB_SECRET` | Functions; Production | `refresh-matches`, `agent-job-start` and their background functions | **yes** | Shared secret on the internal call that starts a background function |
+
+The repository is not an env var: `_shared/github.ts` fixes it to `truesaco/WatchParty` (D4: one repo, one token).
 
 **Not in Netlify at all:** the Google OAuth client secret (D22). It lives only in the Supabase dashboard (Authentication → Providers → Google). It is not a Netlify variable, not under `VITE_` or `SUPABASE_`, and not in the repo. The Google client's authorized redirect URI is the Supabase callback (`https://<project-ref>.supabase.co/auth/v1/callback`), not our site. Set up the Google client once, for the one Supabase project (D23).
 
@@ -139,27 +154,34 @@ Set in Netlify → Site configuration → Environment variables. Give every vari
 
 ## 5. Security headers (all pages)
 
-```toml
-[[headers]]
-  for = "/*"
-  [headers.values]
-    # Content-Security-Policy is not set here: scripts/write-csp.mjs writes it per deploy context into dist/_headers (see "CSP per deploy context" below).
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    X-Content-Type-Options = "nosniff"
-    Permissions-Policy = "geolocation=(), camera=(), microphone=()"   # no location in v1 (D18)
+All response headers come from one generated file, `dist/_headers`, written by `scripts/write-csp.mjs` after `vite build` ([ADR 0002](adr/0002-all-headers-in-generated-headers-file.md)). `netlify.toml` carries **no** `[[headers]]` blocks, so there is no unsourced `_headers`/`netlify.toml` merge. The file it writes (`<supabase-host>` as below):
 
-[[headers]]
-  for = "/auth/*"                     # reset and OAuth return pages (D22, §8)
-  [headers.values]
-    Cache-Control = "no-store"
-    Referrer-Policy = "no-referrer"
+```
+/*
+  Content-Security-Policy: <the policy below>
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: geolocation=(), camera=(), microphone=()      # no location in v1 (D18)
+
+/auth/*                                                             # reset and OAuth return pages (D22, §8)
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+
+/sw.js
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
 ```
 
 **Auth and the CSP (D22, security review 2026-12-12).** Google sign-in needs no CSP change: `signInWithOAuth` is a top-level navigation (site → `<project-ref>.supabase.co/auth/v1/authorize` → `accounts.google.com` → Supabase callback → our `/auth/*` page), and CSP has no directive that governs top-level navigation, so `connect-src` is not involved. `form-action 'self'` breaks nothing, because our auth forms never submit natively: they call `preventDefault()` and supabase-js `fetch`es the Auth API, which is `connect-src`. Every Auth call (`/auth/v1/signup`, `/token`, `/recover`, `/user`, `/logout`) goes to the one project host, so `connect-src` is now pinned to `https://<project-ref>.supabase.co` instead of `*.supabase.co`, which would let injected script send data to any attacker-owned Supabase project.
 
 Each deploy context therefore gets its own pinned host, generated at build time (below). Do not render Google profile pictures (`user_metadata.avatar_url`, `*.googleusercontent.com`) in v1: that keeps `img-src` unchanged and shares less personal data. The `/auth/*` block keeps reset and return pages out of every cache and stops them from sending a referrer. **To verify:** that Netlify applies path headers to SPA-rewritten routes (not sourced; see the test and fallback in `knowledge/netlify-engineer/docs/04-headers-csp-and-auth-routes.md`).
 
-**CSP per deploy context (D22, F5).** `connect-src` and `img-src` name one exact Supabase host per build: the one hosted project in Production (D23: no staging, no previews), and `http://127.0.0.1:54321` for a local `supabase start` stack. A static value cannot cover both, so the build writes it. `scripts/write-csp.mjs` runs after `vite build` inside `npm run build`. It reads `VITE_SUPABASE_URL` (Builds scope, per context), accepts only `https://<project-ref>.supabase.co`, or `http://127.0.0.1:54321` on a local build outside Netlify, and fails the build otherwise. It writes `dist/_headers` with one `/*` block carrying the full CSP for that host. The CSP line is removed from `netlify.toml`, so one source sets it. The simplest option was chosen over `[context.deploy-preview]` header overrides, because that support is not sourced. **To verify** (locally with a production-like build where possible, else on the first production deploy, batched with a real change): `curl -sI` shows exactly one CSP with the project host, and the `Referrer-Policy`, `X-Content-Type-Options` and `Permissions-Policy` headers from `netlify.toml` are still present (how `_headers` merges with `netlify.toml` is not sourced). `scripts/**`, `public/_headers` and `netlify.toml` are on the Agent Console deny-list (D6, D19), so agents cannot change the CSP.
+**CSP per deploy context (D22, F5).** `connect-src` and `img-src` name one exact Supabase host per build: the one hosted project in Production (D23: no staging, no previews), and `http://127.0.0.1:54321` for a local `supabase start` stack. A static value cannot cover both, so the build writes it. `scripts/write-csp.mjs` runs after `vite build` inside `npm run build`. It reads `VITE_SUPABASE_URL` (Builds scope, per context), accepts only `https://<project-ref>.supabase.co`, or `http://127.0.0.1:54321` on a local build outside Netlify, and fails the build otherwise. It writes `dist/_headers` with every header block above, including the full CSP for that host (ADR 0002). `netlify.toml` sets no headers, so one source sets them all. The simplest option was chosen over `[context.deploy-preview]` header overrides, because that support is not sourced. **To verify** (locally with a production-like build where possible, else on the first production deploy, batched with a real change): `curl -sI` shows exactly one CSP with the project host, the `Referrer-Policy`, `X-Content-Type-Options` and `Permissions-Policy` headers are present, and `/auth/reset` answers with `Referrer-Policy: no-referrer` (both `/*` and `/auth/*` match it; which value wins is not sourced, see ADR 0002). `scripts/**`, `public/_headers` and `netlify.toml` are on the Agent Console deny-list (D6, D19), so agents cannot change the CSP.
 
 The policy the script writes (this line is the source of truth; `<supabase-host>` is the one host accepted above, for example `https://<project-ref>.supabase.co`):
 
@@ -169,7 +191,7 @@ Content-Security-Policy: default-src 'self'; img-src 'self' https://r2.thesports
 
 There is deliberately no `manifest-src` or `worker-src`: both fall back to `default-src 'self'`, which allows our same-origin `/manifest.webmanifest` and `/sw.js`. **Don't tighten `default-src`** (for example to `'none'`) without adding `manifest-src 'self'; worker-src 'self'`, or installs and offline mode break. Keep the service worker an external file, never inline. (The CSP fallback rule is from the CSP spec; confirm in DevTools that no violations appear.)
 
-The same `netlify.toml` also carries the PWA header blocks from doc 04 §4: `/sw.js` with `Cache-Control: no-cache`, the manifest's `Content-Type: application/manifest+json`, and `/assets/*` as immutable. Keep all header blocks together in that one file.
+The same generated file also carries the PWA header blocks from doc 04 §4: `/sw.js` with `Cache-Control: no-cache`, the manifest's `Content-Type: application/manifest+json`, and `/assets/*` as immutable. Keep all header blocks together in `scripts/write-csp.mjs` (tested in `tests/unit/write-csp.test.ts`).
 
 The browser never talks to `api.anthropic.com`, `api.github.com` or the TheSportsDB API, so none of them appears in `connect-src`. That is a cheap guard against mistakes. (Team badge **images** load from TheSportsDB's image CDN `r2.thesportsdb.com`, which `img-src` allows. The "never call TheSportsDB from the browser" rule is about the API.) Supabase Realtime is not used in v1, so no `wss://` source is needed.
 
@@ -182,7 +204,7 @@ The browser never talks to `api.anthropic.com`, `api.github.com` or the TheSport
 | Match refresh trigger | scheduled | 30 s | Only kicks off the background job |
 | Match refresh work | background (`-background` suffix) | 15 min | About 65–90 s of paced calls |
 | Agent chat reply | synchronous **streaming** | 60 s, 20 MB | One Claude turn streamed token by token |
-| Agent "propose a change" job | background | 15 min | Multi-turn tool loop. Progress saved to Blobs or Supabase and polled. |
+| Agent "propose a change" job | background | 15 min | Multi-turn tool loop, 12 min deadline in one run (no pause/continue in v1, ADR 0003). Progress rows in `agent_job_events`, polled. |
 | Approve → commit | synchronous | 60 s | A few GitHub API calls |
 
 Background functions return `202` immediately and **cannot return a body**. The client gets results by polling a status endpoint (`agent-job-status`, every 2 s). Supabase Realtime is not used in v1.

@@ -211,3 +211,27 @@ Docs and SQL only, so no deploy and no Netlify credit is spent (D3). A change is
 - Doc conflicts found while writing this plan are listed in the QA hand-off and must be fixed by their owners.
 
 Agent Console commits get only the build gate. That is acceptable because agents cannot change `supabase/**`, `netlify/**`, `scripts/**`, `docs/scripts/**`, `docs/decisions.md` or dependencies (doc 06 §6, D19). A GitHub Actions CI running all of this on every pull request is a future improvement.
+
+## 5. QA status, wave 3 (2026-12-13, Quinn)
+
+Run in the development session (D17). `npm run build` green (159 Vitest tests, secret scan OK). `npm run build && npx playwright test --trace off`: 21 specs x 3 projects (iPhone 13 and Pixel 7 profiles on Chromium, 320 px viewport) = 63 passed, all network mocked with `page.route`.
+
+| Item | Status |
+|---|---|
+| Fan journey (ET times, Featured first, Demo, sound, special, Maps link, city filter, no geolocation) | Pass (e2e `fan.spec.ts`) |
+| No horizontal overflow at 320 px; nav and primary targets >= 44 px | Pass |
+| Auth forms and Google button; fan sees no Admin or My venue | Pass (`roles.spec.ts`) |
+| Owner dashboard; fan, password-admin and Google-admin on `/admin` | Pass |
+| Agent Console disabled state, zero requests to `/api/agent-chat` and `/api/agent-approve` | Pass (`console.spec.ts`) |
+| Offline cases (b) and (d) of doc 04 section 4.1 | Pass (`offline.spec.ts`); cases (a) and (c) not automated |
+| axe WCAG 2.2 AA, light mode, 6 screens, zero serious or critical | Pass (`a11y.spec.ts`) |
+| pgTAP / RLS (`tests/rls/run.sh`) | Not run by QA in this session (no Postgres in the sandbox); owner: Rafa |
+| Lighthouse | To run on the first deploy (not installed) |
+| Real iPhone and Android, VoiceOver, TalkBack, WebKit, Google round trip, dark mode, Spanish | To verify on real devices |
+
+### Orchestrator gate run before the push to `main` (2026-12-13)
+- `npm run build`: 159 Vitest tests, check-architecture OK, secret scan OK.
+- `bash tests/rls/run.sh` (RLS/pgTAP-style SQL suites on Postgres 16): ALL SUITES GREEN.
+- `npx playwright test --trace off`: 63 passed (iPhone 13 profile on Chromium, Pixel 7, 320 px).
+- Lighthouse 12 on a local `vite preview` of `/how-it-works`: performance 91, accessibility 100, best practices 96. Re-run on the live site after the first deploy (pages that need `/api/matches` and Supabase can only be measured there).
+- QA's directions defect closed: the destination is now "{address}, {city}, FL".

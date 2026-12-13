@@ -35,7 +35,7 @@ You are the PWA engineer for WatchParty. …
 - **Decision D10** ([decisions.md](decisions.md)): the frontmatter holds only Claude Code's own fields (`name`, `description`, `tools`, `disallowedTools`, `model`, `skills`, `color`). The **display name** is the body's first `# ` heading, and the **personality** is the body line that starts with `**Personality:**`. The rest of the body is the **system prompt**. The `description` field is routing text for Claude Code ("use proactively when…"), not the persona.
 - **Model** = `model`.
 
-Netlify Functions cannot read arbitrary repo files at runtime. So **at build time** a script (`scripts/build-agents.mjs`) parses `.claude/agents/*.md` (with `gray-matter`) into `generated/agents.json`. The file is shipped to functions via `[functions] included_files` (doc 05). The `/api/agent/list` function returns only `{ id, name, model, personality }`. **System prompts are not sent to the browser.**
+Netlify Functions cannot read arbitrary repo files at runtime. So **at build time** a script (`scripts/build-agents.mjs`, a small built-in frontmatter parser, no dependency) parses `.claude/agents/*.md` into `generated/agents.json`. `_shared/claude.ts` imports that file, so esbuild bundles it into each agent function. The `/api/agent-list` function returns only the public card `{ id, name, role, model, description, personality, skills }`. The system prompt (the agent file body) is read at runtime by `loadSystemPrompt` from `.claude/agents/*.md`, which only `agent-chat` and `agent-job-background` ship, through per-function `included_files` (doc 05 §2). **System prompts are not sent to the browser.**
 
 Model mapping (server side, an allow-list):
 
@@ -47,6 +47,8 @@ Model mapping (server side, an allow-list):
 | full ID | used only if it is in `ALLOWED_MODELS` |
 
 ## 2. Request flow
+
+> **Paths as built (v1):** each function declares `config.path`: `GET /api/agent-list`, `POST /api/agent-chat`, `POST /api/agent-job-start` (→ `/.netlify/functions/agent-job-background`), `GET /api/agent-job-status?id=`, `POST /api/agent-approve` with body `{ "id": "<proposal uuid>" }` (only the ID). The `/api/agent/...` paths below are the original sketch.
 
 ```
 Browser (/admin/agents)                     Netlify Functions                          External
@@ -137,7 +139,7 @@ Tools the agent gets (all executed **inside the function**, never by the browser
 | `read_file(path)` | Reads a file from the same bundled snapshot (the code of the current production deploy, commit `COMMIT_REF`) | 200 KB max |
 | `propose_change({ title, rationale, files:[{path, action: create\|update\|delete, content}] })` | **Saves a proposal.** Does not commit. | Allow-list, size and secret checks (section 7). Stores `baseSha` and each file's current blob `sha`. |
 
-Loop limits: at most 25 tool calls and 12 minutes per job (stop cleanly before 15). Use `max_tokens` of about 16k per turn and an optional task budget. If the job runs out of time, save the conversation to Blobs (`getStore('agent-jobs').setJSON(jobId, state)`) and mark it `paused`, with a **Continue** button that starts a fresh background invocation from the saved state.
+Loop limits: at most 25 tool calls and 12 minutes per job (stop cleanly before 15). Use `max_tokens` of about 16k per turn and an optional task budget. **As built (v1, ADR 0003):** no Blobs and no pause/continue. A job that reaches 12 minutes ends `failed` ("time limit") and the admin starts a narrower one. The `paused` status stays in the schema for later. (Original plan, for when it is revisited: save the conversation to Blobs (`getStore('agent-jobs').setJSON(jobId, state)`), mark the job `paused`, and offer a **Continue** button that starts a fresh background invocation from the saved state.)
 
 Make the background handler **idempotent** (check `status` before starting), because a failed background invocation may be retried by the platform **(to verify the current retry policy in the Netlify docs)**.
 
@@ -151,7 +153,7 @@ The proposal is stored **server-side** (`agent_proposals` table: id, job_id, age
 
 1. `requireAdmin` (signed-in user with `role = 'admin'`. MFA is a future improvement, D5).
 2. **Deploy budget (D3, D16):** call `deploys_this_month()`, which counts **every** production deploy in `deploy_log` (human pushes too, written by the `deploy-succeeded` event function). Refuse with a clear message at **8 or more** (80% of the 10-deploy budget), or when the admin has set this month's `credits_over_80` flag.
-3. Load the proposal. Its status must be `pending`.
+3. Claim the proposal (`pending` → `approved` in one conditional update; not pending → refuse). Then **re-check the budget**: count the proposals in flight (status `approved`, this one included) first, then re-read the deploy count, and refuse (status back to `pending`) when count + in flight > 8 or the count can't be read. This stops two approvals at 7 from both committing (security review 2026-12-13).
 4. **Re-validate** every file against the allow-list, size and secret rules. Rules may have changed since the proposal was made.
 5. Check for conflicts: for each file, compare its current blob SHA on `main` with the one stored at proposal time. If any differs, mark the proposal `stale` and ask the agent to redo it.
 6. Commit all files **atomically** with the Git Database API:
@@ -246,7 +248,7 @@ The key idea is that **agents can never change the code that enforces these rule
 v1 ships with no `ANTHROPIC_API_KEY` and no `GITHUB_TOKEN`. Every agent function still runs `requireAdmin` first, so strangers get 401/403 as usual. Then:
 - `agent-chat` and `agent-job-start` return `503 {"error":"agent_console_disabled"}` when `ANTHROPIC_API_KEY` is missing, before quotas or any Claude call. Create the Anthropic client inside the handler after this check, not at module load.
 - `agent-approve` returns the same 503 when `GITHUB_TOKEN` is missing, before the deploy-budget check or any GitHub call.
-- The agent-list response includes `features: { chat: Boolean(ANTHROPIC_API_KEY), approve: Boolean(GITHUB_TOKEN) }`. Booleans only, never the values. The UI shows the agent list, a "Chat is off: no Claude API key" note, and a disabled Approve button.
+- The agent-list response includes `features: { chat: Boolean(ANTHROPIC_API_KEY), approve: Boolean(GITHUB_TOKEN) && Boolean(ANTHROPIC_API_KEY) }` (no proposals can exist without the Claude key). Booleans only, never the values. The UI shows the agent list, a "Chat is off: no Claude API key" note, and a disabled Approve button.
 - To turn it on, see D20: spend limit first, then the keys in Production only, then one redeploy.
 
 ### Rate limits and cost controls
@@ -359,12 +361,18 @@ revoke execute on function public.bump_usage, public.deploys_this_month from pub
 revoke execute on function public.admin_set_credits_over_80 from public, anon;
 ```
 
+**Added by migration `20261213000000_admin_google_deploy_count.sql` (D23, D24):**
+- `deploys_this_month()` now returns the **larger** of this month's production `deploy_log` rows and this month's `agent_proposals` with status `committed` (Eastern time). `agent_proposals.committed_at` is stamped by a trigger; functions never set it.
+- `deploy_budget.deploy_log_verified` (admin flag, set with `admin_set_deploy_log_verified(bool)`).
+- `deploy_status()` → jsonb `{ used, limit: 10, stop_at: 8, source: 'deploy_log' | 'approvals', credits_over_80 }`. **Service role only** (no caller check). `agent-list` and `agent-approve` call it with the service-role client **after** `requireAdmin`, so the console shows exactly the numbers Approve enforces. Approve refuses when `used >= stop_at` or `credits_over_80`, and also when the call fails (fail closed).
+- `admin_deploy_status()` → the same jsonb for a signed-in Google-session admin (`is_admin()`), executable by `authenticated`. It does not work with the service role (`auth.uid()` is null there).
+
 ## 8. Build checklist for the console
 
 - [ ] `scripts/build-agents.mjs` generates `generated/agents.json`, and the build fails if an agent's `model` is not in the allow-list.
 - [ ] `requireAdmin` in every `/api/agent/*` function (MFA later, D5). Covered by a test: a non-admin gets 403.
 - [ ] The chat stream works on iPhone Safari (SSE through `fetch` + `ReadableStream`).
-- [ ] Jobs: paused and continue path, idempotent restart.
+- [ ] Jobs: 12-minute deadline ends the job cleanly (`failed`, no pause in v1, ADR 0003), idempotent restart (queued → running claim).
 - [ ] Approve: deploy-budget check (stops at 8 deploys, D16), stale detection, atomic multi-file commit to `main`, audit row, deploy link.
 - [ ] `deploy-succeeded` writes one `deploy_log` row per production deploy and ignores other contexts and repeated deploy IDs.
 - [ ] Console off without keys (D20): chat and jobs return 503 with no Claude call when `ANTHROPIC_API_KEY` is missing; Approve returns 503 with no GitHub call when `GITHUB_TOKEN` is missing; the agent list still loads and shows `features`.

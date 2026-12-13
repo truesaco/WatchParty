@@ -10,8 +10,14 @@ create table auth.users (
   raw_user_meta_data jsonb,   -- editable by the user: never trust it for roles
   raw_app_meta_data jsonb     -- e.g. {"provider":"google"}
 );
-create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
-create function auth.role() returns text language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.role', true),''), current_user) $$;
+-- Like Supabase: PostgREST sets request.jwt.claims (the whole JSON payload); the older per-claim settings
+-- (request.jwt.claim.sub, ...) still work and win when both are set. Tests may set either.
+create function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claim', true), ''), nullif(current_setting('request.jwt.claims', true), ''))::jsonb $$;
+create function auth.uid() returns uuid language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), (auth.jwt() ->> 'sub'))::uuid $$;
+create function auth.role() returns text language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), auth.jwt() ->> 'role', current_user) $$;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 -- auth.identities: only the columns promote-admin.sql reads (Supabase has more, e.g. provider_id).
