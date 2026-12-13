@@ -1,6 +1,6 @@
 # 0002 — All response headers come from one generated `dist/_headers`
 
-- Status:** Accepted (orchestrator, 2026-12-13) by the architect, 2026-12-13 (v1 build wave 1). Needs orchestrator review; no change to `decisions.md`.
+- Status: accepted by the orchestrator, 2026-12-13 (proposed by the architect in v1 build wave 1). No change to `decisions.md`.
 - Related: D3, D22 (F5: per-context CSP), D23, doc 05 §5, doc 04 §4, `knowledge/netlify-engineer/docs/04-headers-csp-and-auth-routes.md` §2
 
 ## Context and Problem Statement
