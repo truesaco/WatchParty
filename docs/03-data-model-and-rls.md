@@ -38,7 +38,7 @@ The SQL lives in `supabase/migrations/` and is **not** copied into this page, so
 |---|---|
 | `supabase/migrations/20261212000000_auth_profiles_roles.sql` | `app_role` enum, `profiles` and the sign-up trigger, `matches`, `venues` (with the D21 website check), `venue_matches`, all RLS policies, `is_admin()` / `owns_venue()`, `protect_venue_admin_columns`, `promote_to_owner`, `admin_set_featured`, `admin_set_role` (D21), `venues_for_match`, `venue_cities` |
 | `supabase/migrations/20261212000001_agent_console.sql` | Agent Console tables, `agent_audit`, `agent_usage` + `bump_usage()`, `deploy_log`, `deploy_budget`, `deploys_this_month()`, `admin_set_credits_over_80()` (doc 06 §7, D16) |
-| `supabase/manual/promote-admin.sql` | Run by hand in the SQL editor: promote an admin by email (before/after rows, commented demote). The **only** way to add or remove an admin (D21) |
+| `supabase/manual/promote-admin.sql` | Run by hand in the SQL editor: promote an admin by email (lists the user's login identities first, refuses until you confirm them, ends with `rollback;` by default, commented demote). The **only** way to add or remove an admin (D21) |
 | `supabase/manual/seed-demo-venues.sql` | Run by hand: two "(Demo)" venues (D9) |
 
 Never edit an applied migration: add a new file. No extensions are needed (no PostGIS, D18).
@@ -52,7 +52,7 @@ Supabase Auth with **email + password** (sign up, log in, log out, forgot/reset)
   - The role is hard-coded to `fan`. `raw_user_meta_data` is editable by the user and `raw_app_meta_data` is provider data, so **neither is ever read for a role**.
 - **fan -> owner.** A fan becomes `owner` by creating a venue (`promote_to_owner` trigger). The venue starts `pending` and the owner can edit only their own venue and its listings.
 - **Admin.** Only the admin sets Featured (`admin_set_featured`), adds manual matches (D8, `matches: admin write`) and uses the Agents page. Admins are created and removed **only in the SQL editor** with `supabase/manual/promote-admin.sql`. `admin_set_role` refuses to grant, change or remove `admin` (D21); it moves users between `fan` and `owner` only.
-- **Profiles.** You read your own row (admin reads all). `authenticated` has `update` on `display_name` only, so nobody can change a role through the API. There are no insert or delete policies on `profiles`, and `anon` sees none.
+- **Profiles.** You read your own row (admin reads all). `authenticated` has `update` on `display_name` only, so nobody can change a role through the API. There are no insert or delete policies on `profiles`, the insert and delete privileges are revoked from `anon` and `authenticated` (so those attempts fail with `permission denied for table profiles`), and `anon` sees none.
 
 ```sql
 -- excerpt of handle_new_user() (full text in the migration)
@@ -65,6 +65,8 @@ values (new.id, 'fan', left(coalesce(
 -- excerpt: users can edit their display name, never their role
 revoke update on public.profiles from authenticated;
 grant  update (display_name) on public.profiles to authenticated;
+-- and nobody inserts or deletes profiles through the API (the sign-up trigger inserts as the table owner)
+revoke insert, delete on public.profiles from anon, authenticated;
 ```
 
 ### Row level security in short
@@ -80,7 +82,12 @@ RLS is enabled on every table. Each policy has a `to anon` / `to authenticated` 
 
 **Protected columns.** An owner policy on `UPDATE` would let owners change every column, and admins use the same `authenticated` Postgres role, so column grants cannot tell them apart. The `venues_protect` trigger (`protect_venue_admin_columns`) lets only an admin or the service role change `status`, `is_featured`, `featured_until` and `owner_id`. On insert by anyone else it forces `pending`, not featured. Violations raise `42501`. The `website` column must match `^https?://...` (D21: no `javascript:` links).
 
-**Admin RPCs** (`security definer`, `set search_path = ''`, first line checks `is_admin()`, errcode `42501` `forbidden`): `admin_set_featured(p_venue, p_featured, p_until)` and `admin_set_role(p_user, p_role)`. Execute is revoked from `anon`.
+**Admin RPCs** (`security definer`, `set search_path = ''`, first line checks `is_admin()`, errcode `42501` `forbidden`): `admin_set_featured(p_venue, p_featured, p_until)` and `admin_set_role(p_user, p_role)`. Postgres grants `execute` to `public` by default, and Supabase's default privileges also grant it to `anon` directly, so the migration revokes from `public, anon` and grants back to `authenticated`; an anonymous call fails with `permission denied for function`, before the function body runs. The trigger functions (`handle_new_user`, `protect_venue_admin_columns`, `promote_to_owner`) and the agent-console helpers are revoked the same way (see the migrations).
+
+```sql
+revoke execute on function public.admin_set_featured(uuid, boolean, timestamptz), public.admin_set_role(uuid, public.app_role) from public, anon;
+grant  execute on function public.admin_set_featured(uuid, boolean, timestamptz), public.admin_set_role(uuid, public.app_role) to authenticated;
+```
 
 ### "Venues showing this match", filtered by city (D15, D18)
 

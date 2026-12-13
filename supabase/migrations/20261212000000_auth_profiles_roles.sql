@@ -124,6 +124,9 @@ create policy "profiles: update own" on public.profiles for update to authentica
 revoke update on public.profiles from authenticated;
 grant  update (display_name) on public.profiles to authenticated;
 -- Role changes go through the admin RPC below (security definer).
+-- Nobody creates or deletes profiles through the API: the sign-up trigger inserts (as the table owner),
+-- and deleting a user cascades from auth.users.
+revoke insert, delete on public.profiles from anon, authenticated;
 
 -- matches: public read. Only the server (service_role, which bypasses RLS) or an admin writes.
 create policy "matches: public read" on public.matches for select to anon, authenticated
@@ -214,7 +217,16 @@ begin
   update public.profiles set role = p_role where id = p_user;
 end $$;
 
-revoke execute on function public.admin_set_featured, public.admin_set_role from anon;
+-- Postgres grants EXECUTE to PUBLIC on every new function, and Supabase's default privileges also grant
+-- it to anon and authenticated directly. So revoke from public AND anon, then grant back to authenticated.
+revoke execute on function public.admin_set_featured(uuid, boolean, timestamptz), public.admin_set_role(uuid, public.app_role)
+  from public, anon;
+grant  execute on function public.admin_set_featured(uuid, boolean, timestamptz), public.admin_set_role(uuid, public.app_role)
+  to authenticated;
+-- Trigger functions are never called through the API. (EXECUTE is checked only when a trigger is created.)
+revoke execute on function public.handle_new_user(), public.protect_venue_admin_columns(), public.promote_to_owner()
+  from public, anon, authenticated;
+-- is_admin() and owns_venue(uuid) stay executable: RLS policies call them as the signed-in user, and they only return a boolean about the caller.
 
 -- ---------- venues for a match, by city (D15, D18) ----------
 create function public.venues_for_match(p_match text, p_city text default null)

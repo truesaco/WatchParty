@@ -131,6 +131,15 @@ From the security review of 2026-12-12. Each one is in the build checklist of th
 3. **`/api/matches` ignores unknown query parameters.** It reads only `from`, `days` and `league`, falls back to the defaults on bad values, and sends `Netlify-Vary: query=from|days|league`, so extra parameters can't skip the CDN cache and spend function credits. Doc 05 §3.
 4. **Admins are made only in the SQL editor.** `admin_set_role` refuses to grant the `admin` role or change an existing admin's role, so a hijacked admin session can't add a lasting second admin or demote the real one. Doc 03.
 
+## D22 — Email + password and Google sign-in (2026-12-12)
+Supabase Auth with **email + password** (sign up, log in, log out, forgot/reset) and **Continue with Google** (`signInWithOAuth({ provider: 'google' })`) replaces magic link. Screens and copy: doc 08. Settings: doc 05 §7–§8. SQL: `supabase/migrations/`.
+
+- Anyone can sign up, with no invite. **Confirm email is off in v1.** Accepted risks: unverified emails, pre-account takeover through Supabase's automatic identity linking (someone registers a victim's email with a password before the victim signs in with Google), open sign-up, and spam venues. Every new venue stays `pending` until an admin approves it. `supabase/manual/promote-admin.sql` checks a user's sign-in identities before making them admin.
+- Roles stay `fan` (default), `owner` (after creating a venue) and `admin`. Users read only their own profile (admins read all) and can never change their role. Admins are made only in the SQL editor (D21).
+- Every Netlify Function that acts for a user verifies `Authorization: Bearer <access token>` with `auth.getUser(token)` and reads `profiles.role` on **every request** (401/403, `Cache-Control: no-store`). Exceptions: the public `/api/matches`; `refresh-matches`, `refresh-matches-background` and `agent-job-background` (`INTERNAL_JOB_SECRET`); the `deploy-succeeded` event.
+- The browser holds only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. The Google client secret and the custom SMTP password live only in the Supabase dashboard.
+- Settings: minimum password length 12; custom SMTP for reset emails, because Supabase's built-in email only reaches project team members; exact production redirect URLs (no localhost or wildcards in the production project); reset by `token_hash` link on `/auth/reset`, which is never cached, and other sessions are signed out after a reset.
+
 ---
 
 ## Future improvements
@@ -140,6 +149,7 @@ From the security review of 2026-12-12. Each one is in the build checklist of th
 - Payments for Featured (Stripe), replacing the manual admin toggle.
 - GitHub Actions CI running pgTAP, Playwright and Lighthouse on every pull request (D17). It needs a decision on the GitHub token, which has no Workflows permission (D4).
 - "Bars near me": PostGIS, geolocation after a tap, and distance sorting (D18).
+- Before public launch: turn Confirm email on, add CAPTCHA to sign-up, sign-in and reset, and tighten the sign-up rate limits. Turn on leaked-password protection if Supabase moves to Pro (D22).
 
 ## Production costs
 | Item | When | Notes |
@@ -147,4 +157,5 @@ From the security review of 2026-12-12. Each one is in the build checklist of th
 | TheSportsDB paid key | before public launch | Free key `123` is for development (D7) |
 | Anthropic API usage | when the key is added (D20) | Capped by the Console spend limit (D6). v1 runs without it. |
 | Netlify paid plan | if 300 credits/month is not enough | Pausing the site is the failure mode on Free (D3) |
+| Custom SMTP provider | before real users reset passwords | Supabase's built-in email only reaches team members (D22) |
 | Supabase paid plan | when the free tier's limits or project pausing become a problem | Check Supabase's current Free-plan limits |

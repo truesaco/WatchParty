@@ -29,8 +29,8 @@ Tabs: **Matches · Bars · Account** for fans. Owners add **My venue** (4 tabs, 
 | **List your bar** (Account tab, and the Bars empty state "No bars listed yet – are you a bar owner?") | Signed out: opens the sign-in sheet with the line "Log in or create an account to list your bar." Signed in: goes to Create venue. | Sheet |
 | **Account tab**, signed out | Shows Log in, Create account, Continue with Google | Screen (tab root) |
 | A signed-out visit to `/owner/*` or `/admin/*` | Route guard shows the auth screen at that URL, then continues to it | Full screen |
-| Reset email link | Opens `/auth/reset` | Full screen |
-| Return from Google | Lands on `/auth/callback` | Full screen (status only) |
+| Reset email link | Opens `/auth/reset?token_hash=…&type=recovery` (token not used until the person submits) | Full screen |
+| Return from Google | Lands on `/auth/callback` (PKCE) | Full screen (status only) |
 | Session ended mid-task | Sheet over the current screen, form values kept | Sheet |
 
 Routes the front end needs: `/auth/login`, `/auth/signup`, `/auth/forgot`, `/auth/reset`, `/auth/callback`. The first three are also reachable as the sheet. The list of allowed redirect URLs for Supabase must include `/auth/reset` and `/auth/callback` for production, Deploy Previews and localhost (doc 05, security-engineer).
@@ -67,7 +67,7 @@ Order, top to bottom: heading, fields, "Forgot password?", primary button, "or",
 
 ### 4.2 Create account
 
-Same layout. Heading "Create your account". Fields: email, password with the hint "At least {min} characters." shown **before** the person types, not only on error. No confirm-password field: the show-password toggle replaces it. No name field in v1. Primary "Create account". Google button identical. Switch link "Already have an account? Log in". Success: signed in at once (confirmation is off), role `fan`.
+Same layout. Heading "Create your account". Fields: email, password with the hint "12 or more characters. A passphrase works." shown **before** the person types, not only on error. The only rule is length (minimum 12, security ruling). No uppercase, number or symbol rules, and no strength meter. No confirm-password field: the show-password toggle replaces it. No name field in v1. Primary "Create account". Google button identical. Switch link "Already have an account? Log in". Success: signed in at once (confirmation is off), role `fan`.
 
 ### 4.3 Forgot password
 
@@ -75,7 +75,31 @@ Heading "Reset your password", one email field, primary "Send reset link", link 
 
 ### 4.4 Reset password (`/auth/reset`, from the email link)
 
-The link signs the person in with a recovery session. Show: heading "Choose a new password", one new-password field with the same hint, primary "Save new password". On success: "Password updated. You're logged in." and go to Account (or the saved `returnTo`). If the link is expired or already used, show the expired state (section 6). **(to verify)** With the PKCE flow, a reset link opened in a different browser or app than the one that asked for it can fail (the code verifier is stored in the first browser). Test on iPhone Mail → Safari vs the installed PWA. If it fails, security-engineer and Maya choose the fix (for example the `token_hash` flow for recovery).
+Security ruling: reset uses a **`token_hash` link, not PKCE**. The email links to `/auth/reset?token_hash=…&type=recovery`. It works in any browser or app that opens the link (iPhone Mail → Safari, Gmail app, desktop), because nothing is stored in the browser that asked for the reset.
+
+The page itself does nothing with the token on load. Email scanners only fetch the page, so they do not use up the link. Show: heading "Choose a new password", one new-password field with the hint "12 or more characters. A passphrase works.", primary "Save new password".
+
+When the person submits, in this order:
+
+1. `verifyOtp({ token_hash, type: 'recovery' })`. This is the first moment the token is used.
+2. `updateUser({ password })`.
+3. `signOut({ scope: 'others' })`, so other devices are logged out. This device stays logged in.
+4. `history.replaceState` removes the query string, so the token is not left in the address bar or history.
+
+On success: "Password updated. You're logged in. Other devices were logged out." and go to Account (or the saved `returnTo`). Announce it in the status region.
+
+States for this screen:
+
+| State | What the person sees |
+|---|---|
+| Link opened (default) | The new-password form. The token is not checked yet. |
+| Submitting | Button "Saving…", disabled, `aria-busy`. |
+| `token_hash` missing from the URL, or `verifyOtp` fails (expired, already used, invalid) | The expired state (section 6): title, body, email field, "Send new link". The new-password form is replaced. The typed password is dropped. |
+| Password too short | Field error `err.password.short`. The token is **not** used yet if the check fails on the client, so the link still works. |
+| Offline or network error | Form-level `err.offline` / `err.network`. Keep the form and the typed password. The link may still work, so offer "Try again". |
+| Success | Status message, then go on. |
+
+If `verifyOtp` succeeds but `updateUser` fails (for example the server rejects the password), the person is in a recovery session: keep the form, show the field error, and let them retry. Do not send them to the expired state.
 
 ### 4.5 Account tab
 
@@ -100,9 +124,15 @@ Signed in (fan):
  │ and reach fans in your city│
  │ [ Create your venue ]      │
  └────────────────────────────┘
+ Ways you sign in              read-only row
+ Password, Google
  Language                      (existing setting)
  [ Log out ]                   plain style, bottom of the list
 ```
+
+**Header of the signed-in Account screen.** Show an avatar and the `display_name` (if there is one) above the email. The avatar is **initials or a generic person icon**. The Google profile picture is **not shown in v1** (the CSP does not allow it), so never load `avatar_url` or any image from the identity data. Initials come from `display_name`, or from the email if there is no name. The avatar is decorative (`aria-hidden="true"`), because the name is printed next to it. `display_name` is user-controlled, so it is always rendered as **plain text** (never as HTML or Markdown).
+
+**Ways you sign in row.** Read-only in v1: no tap, no chevron, nothing to edit. It lists the sign-in methods from `user.identities` (the `provider` of each): `email` shows as "Password", `google` as "Google". Examples: "Password", "Google", "Password, Google". Order: Password first, then Google. An unknown provider shows its provider name as plain text. Why it exists: Supabase automatically links a Google sign-in to an existing account with the same email, and with confirmation off someone could have pre-registered that email. If the row says "Password, Google" and the person never made a password, they can notice. Add a line under it: "Don't recognize one of these? Reset your password." with "Reset your password" linking to `/auth/forgot`. The row is plain text in a list row (`<dl>` or a list), with the label as the row heading, so a screen reader reads "Ways you sign in: Password, Google".
 
 Owner: the card becomes a **My venue** row with its status (Pending / Live, as text). Admin: an **Admin** row, plus a Role line ("Admin"). Log out is never the primary button. It does not need a confirm dialog (nothing is lost), but it is placed away from the main actions. After log out: stay on Account, show the signed-out state, announce "You're logged out." If the person was on `/owner/*` or `/admin/*`, go to Matches.
 
@@ -136,16 +166,16 @@ Rules: the message sits next to the field or form, in words (not colour alone), 
 |---|---|---|---|
 | Email empty or invalid | Under email | `err.email.required` / `err.email.invalid` | Validate on submit and on leaving the field, not on every key. |
 | Password empty (log in) | Under password | `err.password.required` | |
-| Password too short | Under password | `err.password.short` | Minimum is **N characters, set in Supabase (D22)**. Use **8** for now, **to confirm with security-engineer** (Supabase's own default is lower). The hint is always visible. |
+| Password too short | Under password | `err.password.short` | Minimum is **12 characters** (security ruling, D22), set in Supabase and checked in the form too. Length is the only rule. The hint is always visible. |
 | Password rejected as weak by the server | Under password | `err.password.weak` | Only if Supabase has stricter rules on. |
 | Wrong email or password | Form-level, top of form | `err.credentials` | **Same message for an unknown email and a wrong password.** Offer "Reset your password" link in the message. Never say which part was wrong. |
-| Email already has an account (sign up) | Form-level | `err.exists` | With confirmation off, Supabase reveals this on sign-up. Offer links "Log in" and "Forgot password?". See open question on enumeration. |
+| Sign-up fails because the email already has an account | Form-level | `err.signup.failed` | **Neutral (security ruling).** Never say the email is taken. Same words for any sign-up failure that is not a field error. Links in the message: "Log in" and "Reset your password". |
 | Account was made with Google, person tries a password | Form-level | `err.credentials` | Same generic message. **(to verify)** identity linking behaviour with security-engineer. |
 | Offline | Banner at top of the sheet or screen, submit stays enabled | `err.offline` | Check `navigator.onLine` and also handle a failed request. Browsing keeps working. |
 | Server unreachable or timeout | Form-level | `err.network` | Keep the form. Show "Try again". |
 | Too many tries (rate limit) | Form-level | `err.rate` | Do not say whether the email exists. |
 | Anything else | Form-level | `err.generic` | |
-| Google cancelled | Back on Log in, form-level | `err.google.cancelled` | Return carries `error=access_denied` or similar **(to verify)**. Tone is neutral, not an error colour alone. |
+| Google cancelled | Back on Log in, form-level | `err.google.cancelled` | Return carries `error=access_denied` or similar **(to verify)**. Tone is neutral, not an error colour alone. Google keeps using PKCE through `/auth/callback`. |
 | Google failed (any other error or no session after return) | Back on Log in, form-level | `err.google.failed` | Offer to use email. |
 | Reset link expired, used, or invalid | `/auth/reset` in an expired state | `auth.reset.expired.title/.body` | Show an email field and "Send new link". Do not show the new-password form. |
 | Session ended mid-task | Sheet over the screen | `err.session` | Keep drafts in memory. After login, return and continue. |

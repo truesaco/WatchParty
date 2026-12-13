@@ -92,5 +92,6 @@ create policy "admin read deploys" on public.deploy_log   for select to authenti
 create policy "admin read budget" on public.deploy_budget for select to authenticated using ((select public.is_admin()));
 -- agent_usage has no policy: only the service role reads and writes it.
 -- Counters and the deploy count are for the functions only (the console gets "deploys left" from them).
-revoke execute on function public.bump_usage, public.deploys_this_month from public, anon, authenticated;
-revoke execute on function public.admin_set_credits_over_80 from public, anon;
+revoke execute on function public.bump_usage(uuid, text, timestamptz), public.deploys_this_month() from public, anon, authenticated;
+revoke execute on function public.admin_set_credits_over_80(boolean) from public, anon;
+grant  execute on function public.admin_set_credits_over_80(boolean) to authenticated;

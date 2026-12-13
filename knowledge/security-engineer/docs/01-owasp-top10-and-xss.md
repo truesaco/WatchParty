@@ -15,7 +15,7 @@ Retrieved: 2026-12-12
 | A04:2025 | Cryptographic Failures | HTTPS only; tokens never in client bundle |
 | A05:2025 | Injection | XSS from venue specials / agent output; SQL only via PostgREST/RPC params; **prompt injection** |
 | A06:2025 | Insecure Design | Approve flow, deploy budget, spend caps designed in |
-| A07:2025 | Authentication Failures | magic-link only; `getUser(jwt)` on server; MFA is a future item (D5) |
+| A07:2025 | Authentication Failures | email + password (min 12, no leaked-password check on Free) and Google (D22); open sign-up, confirmation off in v1 (accepted risk); `getUser(token)` + `profiles.role` on every function request; MFA is a future item (D5). See note 04 |
 | A08:2025 | Software or Data Integrity Failures | approve sends only a proposal ID; server re-validates before commit |
 | A09:2025 | Security Logging and Alerting Failures | log approvals, denials, rate-limit hits (no secrets) |
 | A10:2025 | Mishandling of Exceptional Conditions | generic errors to the browser; fail closed when budget/limits can't be read |

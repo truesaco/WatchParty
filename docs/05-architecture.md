@@ -42,7 +42,7 @@ Why this split:
 ├─ docs/adr/NNNN-*.md            ← architecture decision records (D15 → ADR 0001)
 ├─ index.html, src/              ← front end (Vite + a light framework, e.g. Preact/React/Svelte)
 │   ├─ lib/time.ts               ← UTC → America/New_York helpers (doc 02)
-│   ├─ lib/supabase.ts           ← createClient(PUBLIC_URL, PUBLISHABLE_KEY)
+│   ├─ lib/supabase.ts           ← createClient(VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY)
 │   ├─ routes/ (matches, match/:id, owner/*, admin/*, admin/agents)
 │   └─ sw.ts                     ← Workbox service worker (doc 04)
 ├─ public/ (manifest.webmanifest, icons/, screens/)
@@ -55,9 +55,10 @@ Why this split:
 │   │  agent-job-status.mts, agent-approve.mts
 │   └─ _shared/ (auth.ts, ratelimit.ts, github.ts, allowlist.ts, tsdb.ts)
 ├─ scripts/ (build-agents.mjs, scan-secrets.mjs, check-architecture.mjs)   ← run by npm run build
-├─ supabase/migrations/0001_init.sql    ← SQL from doc 03
-├─ supabase/migrations/0002_agent_console.sql  ← SQL from doc 06 §7
-├─ supabase/seed.sql                    ← "(Demo)" venues (D9)
+├─ supabase/migrations/20261212000000_auth_profiles_roles.sql  ← schema, roles, RLS (doc 03 summarises it)
+├─ supabase/migrations/20261212000001_agent_console.sql       ← doc 06 §7 tables
+├─ supabase/manual/promote-admin.sql     ← run by hand in the SQL editor: the only way to make an admin (D21, D22)
+├─ supabase/manual/seed-demo-venues.sql  ← "(Demo)" venues (D9), run by hand
 ├─ tests/ (unit, functions, rls, e2e, fixtures/tsdb)   ← doc 07
 └─ netlify.toml                         (no .github/workflows in v1, D17)
 ```
@@ -103,7 +104,7 @@ Why this split:
 3. The cards render, Featured first. Directions use address deep links (doc 03).
 
 **Owner lists a match**
-1. The owner signs in (Supabase Auth, email magic link) and creates a venue. The trigger forces `pending` and promotes the user's role to `owner`.
+1. The owner signs in (Supabase Auth: email + password or Continue with Google, D22, doc 08) and creates a venue. The trigger forces `pending` and promotes the user's role to `owner`.
 2. The owner picks a match from `matches` and does `insert into venue_matches`. RLS checks `owns_venue(venue_id)`.
 
 **Admin**
@@ -217,9 +218,13 @@ Set in each Supabase project's dashboard (production and staging), under Authent
 | Custom SMTP | **Required for password reset.** Supabase's built-in email "will refuse to deliver messages to addresses that are not part of the project's team" and is "not meant for production use". Its SMTP password is entered only in the Supabase dashboard and is never in Netlify or the repo. | Without it, "Forgot password" silently sends nothing to real users. |
 | Auth rate limits | Keep the per-IP defaults for sign-up/sign-in (`/signup`, `/recover`, `/user`…) and for the token endpoint (password and refresh). Email sends: 30 per hour (the value the dashboard sets when custom SMTP is switched on). Keep the per-user password-reset window at its default or longer. Exact defaults: **to verify** (the docs page loads them from config). | IP limits apply to the real fan because the browser calls Supabase directly. Bar Wi-Fi puts many fans behind one IP, so don't lower the token-endpoint limit, which refreshes also use. |
 
-**Reset-password flow.** "Forgot password" calls `resetPasswordForEmail(email, { redirectTo: origin + '/auth/reset' })`. That call "doesn't reveal whether an account exists", so the UI always says "If that email has an account, we sent a link". The email link goes through Supabase to `/auth/reset`, where supabase-js picks up the recovery session (`PASSWORD_RECOVERY` event). The page asks for the new password and calls `updateUser({ password })`, then signs the user in. The page is **network-only**: the service worker never caches `/auth/*` navigations or any `<project-ref>.supabase.co/auth/v1/*` response (doc 04, pwa-engineer). Offline it says a connection is needed. It also gets the `/auth/*` headers in §5 and loads no third-party resources. If the link is opened in Safari rather than the installed iPhone PWA, the reset finishes in Safari. Then the user logs in again in the PWA (to verify on a device).
+**Reset-password flow (token_hash, not PKCE).** "Forgot password" (`/auth/forgot`) calls `resetPasswordForEmail(email, { redirectTo: origin + '/auth/reset' })`. That call "doesn't reveal whether an account exists", so the UI always says "If that email has an account, we sent a link". The Reset Password email template links straight to our page with a token hash: `<site>/auth/reset?token_hash={{ .TokenHash }}&type=recovery`. Supabase documents this pattern for sign-up (`type=email`); the `recovery` variant and the right URL variable per project are **to verify**. When the user submits the form, `/auth/reset` calls `verifyOtp({ token_hash, type: 'recovery' })`, then `updateUser({ password })`, then `signOut({ scope: 'others' })` so other sessions lose their refresh tokens (to verify whether Supabase already does this on a password change). It then removes the query with `history.replaceState`. Why token_hash: it works in whichever browser opens the email (Mail → Safari, not the installed PWA), where a PKCE link fails without the code verifier. Also, an email scanner that only fetches the link does not use up the token, because nothing is verified until the page's script runs. The page is **network-only**: the service worker never caches `/auth/*` navigations or any `<project-ref>.supabase.co/auth/v1/*` response (doc 04, pwa-engineer). Offline it says a connection is needed. It gets the `/auth/*` headers in §5 and loads no third-party resources. If the reset finishes in Safari, the user logs in again in the PWA.
 
-**Identity linking (same email for password and Google).** Supabase "automatically links identities with the same email address to a single user". To stop pre-account takeover, "it removes any other unconfirmed identities linked to that user". With **Confirm email off**, password sign-ups are probably auto-confirmed (**to verify**), so that protection does not apply. Someone can sign up with another person's email and a password. If that person later uses Continue with Google, Google is linked to the same account and the attacker's password still works. Impact in v1: the shared account sees and edits that user's venues and listings. Mitigations now: (1) before promoting anyone to admin in the SQL editor (D21), check `auth.identities` for that user and refuse if there is an `email` identity the person didn't create; then have them reset the password, which sets a password only they know. (2) Turn confirmation on before public launch.
+**Google return (`/auth/callback`).** Create the browser client with `flowType: 'pkce'`, so the return URL carries a one-time `?code=` instead of tokens in the fragment. **To verify on an iPhone:** that the Google round trip started from the installed PWA comes back to the PWA and not to Safari, where the verifier is missing. If it doesn't, fall back to the default implicit flow for OAuth only and record that in doc 04.
+
+**Sign-up and login messages.** Login and forgot-password errors are neutral ("Email or password is wrong"; "If that email has an account…"). With confirmation off, sign-up for a registered email fails visibly, and that can't be hidden (to verify the exact response). For v1 we accept this, and the message is neutral and useful: "We couldn't create that account. If you already have one, log in or reset your password." Never "this email is taken by a Google account".
+
+**Identity linking (same email for password and Google).** Supabase "automatically links identities with the same email address to a single user". To stop pre-account takeover, "it removes any other unconfirmed identities linked to that user". With **Confirm email off**, password sign-ups are probably auto-confirmed (**to verify**), so that protection does not apply. Someone can sign up with another person's email and a password. If that person later uses Continue with Google, Google is linked to the same account and the attacker's password still works. Impact in v1: the shared account sees and edits that user's venues and listings. Mitigations now: (1) before promoting anyone to admin in the SQL editor (D21), check `auth.identities` for that user and refuse if there is an `email` identity the person didn't create; then have them reset the password, which sets a password only they know and (with the `signOut({ scope: 'others' })` above) ends other sessions. (2) The account screen lists "Ways you sign in" from `user.identities` (Password, Google), so a user can spot a password they never set and reset it. (3) Turn confirmation on before public launch.
 
 **Sessions in the browser.** supabase-js keeps the session (access and refresh token) in `localStorage`. Script running on our origin could read it, so XSS is the threat. For v1 that is acceptable, because the XSS defenses are in place: CSP `script-src 'self'`, owner and model text rendered as text or DOMPurify-sanitized (security-guardrails), no `innerHTML` with user data, and no third-party scripts. Log out calls `supabase.auth.signOut()`. Session time-boxing is a paid-plan setting (to verify) and is not used in v1.
 
