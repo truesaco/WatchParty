@@ -18,9 +18,9 @@ Sources: Netlify docs on [Functions overview](https://docs.netlify.com/build/fun
 │ Functions (Node, server-only env vars):                                        │
 │   GET  /api/matches              public, CDN-cached, reads Supabase            │
 │   refresh-matches (scheduled) ─► refresh-matches-background (15 min) ─► TheSportsDB │
-│   /api/agent/*                   admin only (doc 06) ─► Claude API, GitHub API │
+│   /api/agent-*                   admin only (doc 06) ─► Claude API, GitHub API │
 │   deploy-succeeded (event)       logs each production deploy (D16)             │
-│ Blobs: tsdb raw cache, paused agent job state (counters live in Supabase)      │
+│ No Netlify Blobs in v1: job state and counters live in Supabase (ADR 0003)     │
 └────────────────────────────────────────────────────────────────────────────────┘
                  │ service-role key (server only)         ▲ git push to main
                  ▼                                        │ (auto build + deploy)
@@ -41,10 +41,11 @@ Why this split:
 ├─ .claude/agents/*.md           ← agent definitions (doc 06)
 ├─ docs/adr/NNNN-*.md            ← architecture decision records (D15 → ADR 0001)
 ├─ index.html, src/              ← front end (Vite + a light framework, e.g. Preact/React/Svelte)
-│   ├─ lib/time.ts               ← UTC → America/New_York helpers (doc 02)
-│   ├─ lib/supabase.ts           ← createClient(VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY)
-│   ├─ routes/ (matches, match/:id, owner/*, admin/*, admin/agents)
-│   └─ sw.ts                     ← Workbox service worker (doc 04)
+│   ├─ app.tsx                   ← router shell; every route is a lazy chunk
+│   ├─ lib/ (supabase.ts, time.ts, i18n.ts, auth.ts, leagues.ts)   ← shared, no UI
+│   ├─ components/               ← shared UI + screen helpers; matchesData.ts is the one /api/matches client
+│   ├─ routes/ (home, match, auth/*, account, owner, admin/index, admin/agents/*, info pages)
+│   └─ pwa/                      ← service worker registration (doc 04; Workbox generateSW in vite.config.ts)
 ├─ public/ (manifest.webmanifest, icons/, screens/)
 ├─ netlify/functions/
 │   ├─ matches.mts
@@ -53,11 +54,12 @@ Why this split:
 │   ├─ deploy-succeeded.mts             (event function: logs production deploys, D16)
 │   ├─ agent-list.mts, agent-chat.mts, agent-job-start.mts, agent-job-background.mts,
 │   │  agent-job-status.mts, agent-approve.mts
-│   └─ _shared/ (auth.ts, ratelimit.ts, github.ts, allowlist.ts, tsdb.ts)
+│   └─ _shared/ (auth.ts, ratelimit.ts, github.ts, allowlist.ts, claude.ts, jobs.ts, tsdb.ts)
 ├─ scripts/ (build-agents.mjs, check-architecture.mjs, write-csp.mjs, scan-secrets.mjs)   ← run by npm run build
 ├─ generated/agents.json        ← written by build-agents.mjs (gitignored, D10)
 ├─ supabase/migrations/20261212000000_auth_profiles_roles.sql  ← schema, roles, RLS (doc 03 summarises it)
 ├─ supabase/migrations/20261212000001_agent_console.sql       ← doc 06 §7 tables
+├─ supabase/migrations/20261213000000_admin_google_deploy_count.sql ← D23 is_admin(), admin_add_match, D24 count
 ├─ supabase/manual/promote-admin.sql     ← run by hand in the SQL editor: the only way to make an admin (D21, D22)
 ├─ supabase/manual/seed-demo-venues.sql  ← "(Demo)" venues (D9), run by hand
 ├─ tests/ (unit, functions, rls, e2e, fixtures/tsdb)   ← doc 07
@@ -79,7 +81,14 @@ Why this split:
 
 [functions]
   node_bundler   = "esbuild"
-  included_files = ["generated/agents.json", "src/**", "public/**", "docs/**", "tests/**", "index.html"]  # D4: source snapshot for agent jobs
+  # No global included_files: Netlify concatenates [functions] and [functions."name"] lists, so a global
+  # list would ship the snapshot and the system prompts in every function. agents.json is imported (bundled).
+
+[functions."agent-chat"]             # system prompts (agent file bodies), server only
+  included_files = [".claude/agents/*.md"]
+
+[functions."agent-job-background"]   # prompts + the allow-listed source snapshot the job tools read (D4)
+  included_files = [".claude/agents/*.md", "src/**", "public/**", "docs/**", "tests/**", "index.html"]
 
 # No /api/* redirect: each function that serves a public path declares `config.path` (matches.mts, agent-*).
 # No [[headers]] either: every header comes from dist/_headers (ADR 0002).
@@ -90,15 +99,16 @@ Why this split:
   status = 200
 ```
 
-(With the modern Functions API you can declare `export const config = { path: '/api/matches' }` in each function instead of the redirect.)
+Every function that serves an `/api/*` path declares `export const config = { path: '/api/...' }`, so there is no `/api/*` redirect. Agent paths as built: `/api/agent-list`, `/api/agent-chat`, `/api/agent-job-start`, `/api/agent-job-status`, `/api/agent-approve` (doc 06 §2). Background functions have no path and are started at `/.netlify/functions/<name>` with `INTERNAL_JOB_SECRET`. **To verify on the first deploy:** that a `config.path` function wins over the SPA fallback (`curl -sI <site>/api/matches`), and that `included_files` land under the function's working directory (`process.cwd()`), which `loadSystemPrompt` and the job snapshot rely on.
 
 ## 3. Main data flows
 
 **Match feed (server → DB → CDN → phone)**
 1. Every 6 h (decision D3) the scheduled function `refresh-matches` (30 s limit) calls `refresh-matches-background` and returns.
-2. The background function makes about 36 paced TheSportsDB calls (doc 02 §2), saves raw JSON to Blobs and upserts normalized rows into `matches` with the service-role key.
+2. The background function makes about 36 paced TheSportsDB calls (doc 02 §2) and upserts normalized rows into `matches` with the service-role key. It skips the run when the newest `matches.updated_at` is under 30 minutes old (cooldown). No raw-response copy is kept in v1 (no Blobs, ADR 0003).
 3. `GET /api/matches?from=now&days=10&league=…` reads Supabase and responds with `Netlify-CDN-Cache-Control: public, durable, max-age=300, stale-while-revalidate=3600` and `Netlify-Vary: query=from|days|league`. **It reads only those three parameters and ignores all others (D21)**: `from` must be `now` (anything else → `now`), `days` an integer 1–14 (else 10), `league` one of the configured league IDs (else all). Because the cache key uses only those three, a stranger adding random parameters gets the cached answer and doesn't run the function.
 4. The phone's service worker caches it stale-while-revalidate. The UI groups it by Eastern-time day.
+5. The app has one client for it, `src/components/matchesData.ts`, which always asks `?days=14` (one CDN cache entry for every screen) and keeps the answer in memory for 5 minutes, so Home, Match and Owner share one fetch. The Match page falls back to a direct `matches` read (public RLS) only for an ID that is not in the list. A match an admin adds by hand (D8) appears in `/api/matches` once the CDN entry is refreshed (5 minutes), and on a phone one load later, because the service worker serves its stale copy first. There is no cache purge in v1.
 
 **Fan picks a match**
 1. The fan opens a match and, if they want, picks a city (default "All cities", D18). The app never asks for location.
@@ -129,9 +139,10 @@ Set in Netlify → Site configuration → Environment variables. Give every vari
 | `TSDB_KEY` | Functions | functions | no | `123` for now. A premium key later. |
 | `ANTHROPIC_API_KEY` | Functions; Production only | `agent-chat`, `agent-job-background` | **yes** | **Not set in v1 (D20).** When added: Production context only (D21). doc 06 |
 | `GITHUB_TOKEN` | Functions; Production only | agent-approve **only** | **yes** | One fine-grained PAT: this repo only, Contents read/write (D4). **Not set in v1 (D20).** When added: Production context only (D21). |
-| `GITHUB_REPO` | Functions | agent functions | no | `truesaco/WatchParty` |
 | `SITE_ID` | Functions; Production | `deploy-succeeded` (D24 item 3) | no | The Netlify site ID, set explicitly. The function inserts a `deploy_log` row only when the event's `site_id` equals it; unset means no rows (fails closed). Whether Netlify also injects it at runtime is to verify. |
 | `INTERNAL_JOB_SECRET` | Functions; Production | `refresh-matches`, `agent-job-start` and their background functions | **yes** | Shared secret on the internal call that starts a background function |
+
+The repository is not an env var: `_shared/github.ts` fixes it to `truesaco/WatchParty` (D4: one repo, one token).
 
 **Not in Netlify at all:** the Google OAuth client secret (D22). It lives only in the Supabase dashboard (Authentication → Providers → Google). It is not a Netlify variable, not under `VITE_` or `SUPABASE_`, and not in the repo. The Google client's authorized redirect URI is the Supabase callback (`https://<project-ref>.supabase.co/auth/v1/callback`), not our site. Set up the Google client once, for the one Supabase project (D23).
 
@@ -193,7 +204,7 @@ The browser never talks to `api.anthropic.com`, `api.github.com` or the TheSport
 | Match refresh trigger | scheduled | 30 s | Only kicks off the background job |
 | Match refresh work | background (`-background` suffix) | 15 min | About 65–90 s of paced calls |
 | Agent chat reply | synchronous **streaming** | 60 s, 20 MB | One Claude turn streamed token by token |
-| Agent "propose a change" job | background | 15 min | Multi-turn tool loop. Progress saved to Blobs or Supabase and polled. |
+| Agent "propose a change" job | background | 15 min | Multi-turn tool loop, 12 min deadline in one run (no pause/continue in v1, ADR 0003). Progress rows in `agent_job_events`, polled. |
 | Approve → commit | synchronous | 60 s | A few GitHub API calls |
 
 Background functions return `202` immediately and **cannot return a body**. The client gets results by polling a status endpoint (`agent-job-status`, every 2 s). Supabase Realtime is not used in v1.

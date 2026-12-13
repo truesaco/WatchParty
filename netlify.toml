@@ -14,15 +14,27 @@
 
 [functions]
   node_bundler = "esbuild"
-  # generated/agents.json (D10) and the source snapshot the agent jobs read (D4, doc 05 §2).
-  included_files = ["generated/agents.json", ".claude/agents/*.md", "src/**", "public/**", "docs/**", "tests/**", "index.html"]
+  # No global included_files: Netlify concatenates [functions] and [functions."name"] lists, so a global list
+  # would ship the snapshot and the agent system prompts inside every function, /api/matches too (doc 05 §2).
+  # generated/agents.json needs no entry: _shared/claude.ts imports it, so esbuild bundles it.
+
+# Agent system prompts (agent file bodies, read by _shared/claude.ts loadSystemPrompt). Server only.
+[functions."agent-chat"]
+  included_files = [".claude/agents/*.md"]
+
+# System prompts + the allow-listed source snapshot the job tools read (D4: no GitHub call; _shared/jobs.ts).
+# Keep the snapshot list in step with SNAPSHOT_ROOTS in _shared/jobs.ts.
+[functions."agent-job-background"]
+  included_files = [".claude/agents/*.md", "src/**", "public/**", "docs/**", "tests/**", "index.html"]
 
 # No /api/* -> functions redirect: every function that serves a public path declares
 # `export const config = { path: '/api/...' }` (matches.mts today; agent-* by Otto). Add the redirect
 # only if a function is added without a `path`.
 
 # SPA fallback. Functions with config.path are expected to win over this rule (to verify with
-# `netlify dev` and `curl -sI <site>/api/matches` on the first production deploy).
+# `netlify dev` and `curl -sI <site>/api/matches` on the first production deploy). Known gap: an unknown
+# /api/* path gets index.html with 200, not a 404. Add an /api/* 404 rule above this one only after the
+# check above shows config.path functions win over redirects (otherwise it would shadow them).
 [[redirects]]
   from   = "/*"
   to     = "/index.html"

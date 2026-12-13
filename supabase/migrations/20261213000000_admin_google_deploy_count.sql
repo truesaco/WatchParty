@@ -79,7 +79,11 @@ update public.agent_proposals set committed_at = created_at where status = 'comm
 create function public.agent_proposals_stamp_committed() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if new.status = 'committed' and new.committed_at is null then new.committed_at := now(); end if;
+  -- Always stamp the server time on the change to committed; afterwards keep the first stamp (security review #4).
+  if new.status = 'committed' then
+    if tg_op = 'UPDATE' and old.status = 'committed' then new.committed_at := old.committed_at;
+    else new.committed_at := now(); end if;
+  end if;
   return new;
 end $$;
 create trigger agent_proposals_committed before insert or update on public.agent_proposals

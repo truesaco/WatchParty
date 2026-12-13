@@ -166,10 +166,14 @@ const goodFiles = [
   { path: 'src/old.ts', action: 'delete', base_blob_sha: gitBlobSha(GONE) },
 ];
 
-function proposalTable(files: unknown[]) {
+/** `inflight`: what the post-claim count of 'approved' proposals returns (this one included); null = error. */
+function proposalTable(files: unknown[], inflight: number | null = 1) {
   return (op: Op) => {
     if (op.table === 'agent_proposals' && op.action === 'update' && op.filters.some(([k, v]) => k === 'status' && v === 'pending')) {
       return { data: { id: PID, agent_id: 'frontend-engineer', title: 'Spanish labels', files }, error: null };
+    }
+    if (op.table === 'agent_proposals' && op.action === 'select' && op.filters.some(([k, v]) => k === 'status' && v === 'approved')) {
+      return inflight === null ? { data: null, error: { message: 'down' }, count: null } : { data: null, error: null, count: inflight };
     }
     return { data: null, error: null };
   };
@@ -222,6 +226,36 @@ describe('agent-approve with (fake) keys', () => {
     }
     expect(fetchMock).not.toHaveBeenCalled();
     expect(db.state.ops.filter((o) => o.table === 'agent_proposals')).toEqual([]);
+  });
+
+  const proposalStatusWrites = () =>
+    db.state.ops.filter((o) => o.table === 'agent_proposals' && o.action === 'update').map((o) => (o.values as { status: string }).status);
+
+  it('race at 7 used: a second approval in flight makes the post-claim re-check refuse and release the claim', async () => {
+    db.state.rpc = deployStatus(7);
+    db.state.table = proposalTable(goodFiles, 2);
+    const res = await approveReq();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: 'deploy_budget_reached', used: 7, in_flight: 2, stop_at: 8 });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(proposalStatusWrites()).toEqual(['approved', 'pending']);
+  });
+
+  it('race at 7 used: the other approval committed between the two reads, so the re-read count refuses', async () => {
+    let reads = 0;
+    db.state.rpc = (name) => (name === 'deploy_status' ? deployStatus(reads++ === 0 ? 7 : 8)(name) : deployStatus(7)(name));
+    db.state.table = proposalTable(goodFiles, 1);
+    expect((await approveReq()).status).toBe(409);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(proposalStatusWrites()).toEqual(['approved', 'pending']);
+  });
+
+  it('post-claim re-check fails closed when the in-flight count is unavailable', async () => {
+    db.state.rpc = deployStatus(1);
+    db.state.table = proposalTable(goodFiles, null);
+    expect((await approveReq()).status).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(proposalStatusWrites()).toEqual(['approved', 'pending']);
   });
 
   it('refuses when the deploy count is unavailable (fail closed)', async () => {

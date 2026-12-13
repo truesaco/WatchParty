@@ -35,9 +35,8 @@ Set them in Netlify: Site configuration → Environment variables. Give each one
 | `SUPABASE_URL` | Functions | no | all functions (same project as `VITE_SUPABASE_URL`) |
 | `SUPABASE_PUBLISHABLE_KEY` | Functions | no | `/api/matches` (public read, RLS). Required. A `sb_secret_` or service-role value makes it answer 500. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Functions | **yes** | refresh, `deploy-succeeded`, admin checks, agent functions |
-| `INTERNAL_JOB_SECRET` | Functions | **yes** | `refresh-matches` → background function |
+| `INTERNAL_JOB_SECRET` | Functions | **yes** | `refresh-matches` and `agent-job-start` → their background functions |
 | `TSDB_KEY` | Functions | no | `123` (free key, D7) |
-| `GITHUB_REPO` | Functions | no | `truesaco/WatchParty` |
 | `SITE_ID` | Functions | no | `deploy-succeeded`: the site's ID (Site configuration → General). Set it explicitly. If it is missing, no deploy is counted and Approve falls back to approvals (D24). |
 | `ANTHROPIC_API_KEY` | Functions, Production | **yes** | **Unset in v1** (D20). See "Turn on the paid keys later". |
 | `GITHUB_TOKEN` | Functions, Production | **yes** | **Unset in v1** (D20, D4). See "Turn on the paid keys later". |

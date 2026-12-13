@@ -167,7 +167,7 @@ Primary button "Submit for review" (`owner.btn.create`), bottom third; Cancel li
 **Layout.** `<h1>` "Admin"; link "Agent Console" (→ `/admin/agents`); a two-item segmented control **Venues | Matches** (`<button aria-pressed>` group, state in `?tab=`).
 
 ### Venues tab
-- `<h2>` "Waiting for approval" (`admin.pending.title`) with count. Each pending venue card: name, address, city, phone, website (link only if `http(s)`), owner email, Demo badge if any; buttons **Approve** (primary) and **Hide** (secondary, destructive style not primary). Hide asks `admin.hide.confirm` "Hide {name}? Fans will stop seeing it." with Hide / Cancel. Result is announced ("{name} approved.", `admin.approved`).
+- `<h2>` "Waiting for approval" (`admin.pending.title`) with count. Each pending venue card: name, address, city, phone, website (link only if `http(s)`), owner name (`profiles.display_name`; the email lives in `auth.users`, which the browser cannot read), Demo badge if any; buttons **Approve** (primary) and **Hide** (secondary, destructive style not primary). Hide asks `admin.hide.confirm` "Hide {name}? Fans will stop seeing it." with Hide / Cancel. Result is announced ("{name} approved.", `admin.approved`).
 - `<h2>` "All venues" (`admin.all.title`): search-free list sorted by name; each row shows status as text (Pending, Live, Hidden), Featured state as text, and an expandable "Manage" area (`<details>`-style button, 44 pt):
   - **Featured** switch (`role="switch"`, text "Featured is on / off").
   - **Featured until (optional)** `type="date"` (ET date, end of that day), hint "Leave empty for no end date." Disabled when Featured is off.

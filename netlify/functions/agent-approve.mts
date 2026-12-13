@@ -2,7 +2,8 @@
 // file contents always come from the stored proposal, and everything is re-validated here (doc 06 §5).
 // Order: requireAdmin -> D20 disabled (no GITHUB_TOKEN -> 503, before budget or any GitHub call) -> input
 // -> quota (20/day) -> deploy budget via service-role deploy_status() (refuse at used >= stop_at (8) or
-// credits_over_80, D16/D24; unavailable -> refuse) -> claim proposal pending -> approved -> re-validate paths
+// credits_over_80, D16/D24; unavailable -> refuse) -> claim proposal pending -> approved -> budget re-check
+// (deploy count + proposals in flight <= stop_at, else back to pending, 409) -> re-validate paths
 // and content -> stale check (blob SHAs on main vs the snapshot) -> atomic commit (force:false) ->
 // status committed + commit_sha (committed_at is stamped by a DB trigger) + audit row.
 import type { Config } from '@netlify/functions';
@@ -59,6 +60,22 @@ export const handler = guarded(async (req) => {
   if (!claim.data) return json({ error: 'proposal_not_pending' }, 409);
   const proposal = claim.data as { id: string; agent_id: string; title: string; files: StoredFile[] };
   const setStatus = (status: 'pending' | 'rejected' | 'stale') => db.from('agent_proposals').update({ status }).eq('id', id);
+
+  // Re-check the budget AFTER the claim (security review 2026-12-13): two approvals of different proposals at
+  // 7 used would both pass the check above. Count the proposals in flight (status 'approved', this one included)
+  // FIRST, then re-read the deploy count. A proposal that commits in between is counted twice (refuse early,
+  // fail safe), never zero times, and of two racing approvals the later reader always sees the other.
+  // A row left 'approved' by a crash keeps counting until fixed by hand (fail safe).
+  const inflight = await db.from('agent_proposals').select('id', { count: 'exact', head: true }).eq('status', 'approved');
+  const after = await readDeployStatus();
+  if (inflight.error || typeof inflight.count !== 'number' || !after) {
+    await setStatus('pending');
+    return json({ error: 'deploy_budget_unavailable' }, 503);
+  }
+  if (after.used + inflight.count > after.stop_at || after.credits_over_80) {
+    await setStatus('pending');
+    return json({ error: 'deploy_budget_reached', used: after.used, in_flight: inflight.count, stop_at: after.stop_at, credits_over_80: after.credits_over_80 }, 409);
+  }
 
   // Re-validate: the rules may have changed since the proposal was saved.
   const files = Array.isArray(proposal.files) ? proposal.files : [];

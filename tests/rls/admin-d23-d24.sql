@@ -291,8 +291,18 @@ begin
   assert public.deploys_this_month() = 3, 'greatest(3, 3) = 3';
   insert into public.agent_proposals(agent_id, title, base_sha, files, diff, status) values ('x', 'c4', 's', '[]', '', 'committed');
   assert public.deploys_this_month() = 4, 'approvals win when the deploy log is behind (event never fired)';
+  -- The trigger always stamps now() (security review #4), so a backdated fixture needs it off for this one insert.
+  reset role;
+  alter table public.agent_proposals disable trigger agent_proposals_committed;
   insert into public.agent_proposals(agent_id, title, base_sha, files, diff, status, committed_at) values
     ('x', 'last month', 's', '[]', '', 'committed', ms - interval '1 second');
+  alter table public.agent_proposals enable trigger agent_proposals_committed;
+  perform t.as_user(null, null, 'service_role');
+  -- And with the trigger on, a backdated insert is stamped with now() instead.
+  insert into public.agent_proposals(agent_id, title, base_sha, files, diff, status, committed_at) values
+    ('x', 'backdated', 's', '[]', '', 'committed', ms - interval '40 days');
+  assert (select committed_at from public.agent_proposals where title = 'backdated') > ms, 'a backdated committed_at is replaced by now()';
+  delete from public.agent_proposals where title = 'backdated';
   assert public.deploys_this_month() = 4, 'a proposal committed last month is not counted';
   insert into public.deploy_log(deploy_id, context) select 'h' || g, 'production' from generate_series(1, 5) g;
   assert public.deploys_this_month() = 8, 'deploy_log wins when it is ahead (human pushes): 8 log rows vs 4 approvals';

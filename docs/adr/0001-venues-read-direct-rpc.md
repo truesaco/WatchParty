@@ -27,3 +27,7 @@ Chosen option: "Browser calls the database function directly", because:
 * Bad, because the browser depends on Supabase's API being up. There is no CDN copy to fall back to.
 * Bad, because Supabase request counts grow with fan traffic. Watch the Supabase Free-plan usage (Production costs in decisions.md).
 * Revisit if venues become the same for most fans (for example, a single "tonight's big match" page). A cached function could then pay off.
+
+---
+
+**Erratum (2026-12-13, architect, wave 2 review).** The second "Good" consequence is out of date: `connect-src` no longer allows the wildcard `https://*.supabase.co`. Since ADR 0002 and doc 05 §5 it lists **one exact host**, the project origin taken from `VITE_SUPABASE_URL` and written into `dist/_headers` by `scripts/write-csp.mjs`. The decision is unchanged: the venues RPC goes to that same host, so it still needs no CSP change.
