@@ -8,7 +8,7 @@ import type { Config } from '@netlify/functions';
 import { guarded, json, requireAdmin, supabaseAdmin } from './_shared/auth';
 import { listAgents } from './_shared/claude';
 
-export const config: Config = { path: '/api/agent-list', method: ['GET'] };
+export const config: Config = { path: '/api/agent-list' };
 
 export interface DeployStatus {
   used: number;
@@ -39,6 +39,7 @@ export async function readDeployStatus(): Promise<DeployStatus | null> {
 
 export const handler = guarded(async (req) => {
   await requireAdmin(req);
+  if (req.method !== 'GET') return json({ error: 'method_not_allowed' }, 405, { allow: 'GET' });
   const hasClaude = !!process.env.ANTHROPIC_API_KEY;
   const hasGitHub = !!process.env.GITHUB_TOKEN;
   const agents = listAgents().map(({ id, name, role, model, description, personality, skills }) => ({

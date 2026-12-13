@@ -2,42 +2,13 @@
 import { useLocation } from 'preact-iso';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { TeamBadge } from '../components/Badges';
-import { addDays, shortDayLabel, todayKeyET } from '../components/format';
+import { dayHeading, groupByLeague } from '../components/matchGroups';
 import { type Match, useMatches } from '../components/matchesData';
 import { useOnline } from '../components/online';
 import { Page } from '../components/Page';
 import { RetryButton, SkeletonList, StateBox } from '../components/States';
-import { leagueById } from '../lib/leagues';
 import { t, useLang } from '../lib/i18n';
 import { formatTime, groupByDay, type Locale } from '../lib/time';
-
-interface LeagueGroup {
-  key: string;
-  name: string;
-  order: number;
-  matches: Match[];
-}
-
-export function groupByLeague(matches: readonly Match[]): LeagueGroup[] {
-  const map = new Map<string, LeagueGroup>();
-  for (const m of matches) {
-    const key = m.league_id ?? m.league_name;
-    let g = map.get(key);
-    if (!g) {
-      g = { key, name: m.league_name, order: leagueById(m.league_id)?.order ?? 99, matches: [] };
-      map.set(key, g);
-    }
-    g.matches.push(m);
-  }
-  return [...map.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
-}
-
-export function dayHeading(key: string, lang: Locale, now = new Date()): string {
-  const today = todayKeyET(now);
-  if (key === today) return t('time.today');
-  if (key === addDays(today, 1)) return t('time.tomorrow');
-  return shortDayLabel(key, lang);
-}
 
 function MatchCard({ m, lang, day, league }: { m: Match; lang: Locale; day: string; league: string }) {
   const time = formatTime(m.kickoff_utc, lang);
@@ -162,13 +133,6 @@ export default function Home() {
           </section>
         ))}
 
-      {status === 'ok' && selected && visible.length === 0 && (
-        <StateBox kind="empty" title={t('home.emptyLeague.title')} body={t('home.emptyLeague.body')}>
-          <button type="button" class="btn btn--secondary" onClick={() => choose('')}>
-            {t('home.emptyLeague.btn')}
-          </button>
-        </StateBox>
-      )}
     </Page>
   );
 }

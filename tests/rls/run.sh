@@ -5,6 +5,7 @@
 #   smoke  docs/scripts/rls-smoke.sql        exactly 18 expected psql errors
 #   admin  tests/rls/admin-d23-d24.sql       exactly 0 errors, prints ALL ADMIN D23/D24 TESTS PASSED
 #   seed   supabase/manual/seed-demo-venues.sql run twice (idempotent) + tests/rls/seed-demo.sql   0 errors
+#   promote supabase/manual/promote-admin.sql refuses a user with no Google identity (1 expected error), accepts one with Google (0)
 #   noadmin the seed on a database without an admin fails with the "No admin profile found" message (1 expected error)
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -55,4 +56,15 @@ for i in 1 2; do
   check "seed assertions after run $i: errors" 0 "$(grep -c 'ERROR:' <<<"$out")"
 done
 check "seed owner is the first admin" "00000000-0000-0000-0000-0000000000ad" "$($PSQL -At -c 'select distinct owner_id from public.venues' wp_seed)"
+# promote-admin (D23: needs a Google identity)
+newdb wp_promote
+$PSQL -c "insert into auth.users(id,email) values ('00000000-0000-0000-0000-0000000000f1','you@example.com'); insert into auth.identities(user_id,provider) values ('00000000-0000-0000-0000-0000000000f1','email');" wp_promote
+out=$($PSQL -v ON_ERROR_STOP=1 -f supabase/manual/promote-admin.sql wp_promote 2>&1)
+check "promote-admin, password identity only: errors" 1 "$(grep -c 'ERROR:' <<<"$out")"; grep -q 'no Google identity' <<<"$out" && echo "PASS  refused with the Google message" || { echo "FAIL  no Google message"; fail=1; }
+$PSQL -c "insert into auth.identities(user_id,provider) values ('00000000-0000-0000-0000-0000000000f1','google');" wp_promote
+out=$($PSQL -v ON_ERROR_STOP=1 -f supabase/manual/promote-admin.sql wp_promote 2>&1)
+check "promote-admin, with Google identity (unconfirmed email identity too -> still refused by the old guard)" 1 "$(grep -c 'ERROR:' <<<"$out")"; grep -q 'email (password) identity' <<<"$out" && echo "PASS  old email-identity guard still works" || { echo "FAIL  old guard"; fail=1; }
+$PSQL -c "delete from auth.identities where provider='email';" wp_promote
+out=$($PSQL -v ON_ERROR_STOP=1 -f supabase/manual/promote-admin.sql wp_promote 2>&1)
+check "promote-admin, Google identity only: errors" 0 "$(grep -c 'ERROR:' <<<"$out")"
 [ $fail = 0 ] && echo "ALL SUITES GREEN" || { echo "SOME SUITES FAILED"; exit 1; }

@@ -1,1 +1,12 @@
-export default function Forgot() { return <main><h1>Reset your password</h1></main>; } // placeholder: Maya replaces in wave 2
+import { ForgotForm } from '../../components/AuthForms';
+import { Page } from '../../components/Page';
+import { t, useLang } from '../../lib/i18n';
+
+export default function Forgot() {
+  useLang();
+  return (
+    <Page title={t('auth.forgot.title')}>
+      <ForgotForm />
+    </Page>
+  );
+}
