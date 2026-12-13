@@ -249,3 +249,6 @@ fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
   .toggle__track, .meter__bar { border: 1px solid CanvasText; }
   .chip[aria-pressed="true"], .segmented__item[aria-pressed="true"] { outline: 2px solid Highlight; }
 }
+
+/* Footer language toggle: keep "Español" on one line (it wrapped on the first deploy). */
+.app-footer .segmented__item { white-space: nowrap; flex: 0 0 auto; }

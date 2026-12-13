@@ -7,7 +7,8 @@ import { disabled, guarded, json, requireAdmin, supabaseAdmin } from './_shared/
 import { takeQuota } from './_shared/ratelimit';
 import { getAgent } from './_shared/claude';
 
-export const config: Config = { path: '/api/agent-job-start' };
+// Served at /api/agent-job-start by the /api/* rewrite in netlify.toml (a custom config.path was shadowed by the SPA rule).
+export const config: Config = {};
 const MAX_TASK = 4000;
 
 export const handler = guarded(async (req) => {

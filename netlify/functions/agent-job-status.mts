@@ -4,7 +4,8 @@
 import type { Config } from '@netlify/functions';
 import { guarded, json, requireAdmin, supabaseAdmin } from './_shared/auth';
 
-export const config: Config = { path: '/api/agent-job-status' };
+// Served at /api/agent-job-status by the /api/* rewrite in netlify.toml (a custom config.path was shadowed by the SPA rule).
+export const config: Config = {};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const handler = guarded(async (req) => {

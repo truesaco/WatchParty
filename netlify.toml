@@ -33,14 +33,16 @@
 [functions."agent-job-background"]
   included_files = [".claude/agents/*.md", "src/**", "public/**", "docs/**", "tests/**", "index.html"]
 
-# No /api/* -> functions redirect: every function that serves a public path declares
-# `export const config = { path: '/api/...' }` (matches.mts today; agent-* by Otto). Add the redirect
-# only if a function is added without a `path`.
+# API routes. On the first production deploy a custom `config.path` was shadowed by the SPA fallback
+# (/api/matches returned index.html), so functions use the default /.netlify/functions/<name> URL and
+# this explicit rewrite comes FIRST: /api/matches -> functions/matches, /api/agent-list -> agent-list, ...
+[[redirects]]
+  from   = "/api/*"
+  to     = "/.netlify/functions/:splat"
+  status = 200
+  force  = true
 
-# SPA fallback. Functions with config.path are expected to win over this rule (to verify with
-# `netlify dev` and `curl -sI <site>/api/matches` on the first production deploy). Known gap: an unknown
-# /api/* path gets index.html with 200, not a 404. Add an /api/* 404 rule above this one only after the
-# check above shows config.path functions win over redirects (otherwise it would shadow them).
+# SPA fallback (must stay last).
 [[redirects]]
   from   = "/*"
   to     = "/index.html"

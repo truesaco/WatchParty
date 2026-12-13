@@ -8,7 +8,8 @@ import { disabled, guarded, json, requireAdmin, supabaseAdmin } from './_shared/
 import { takeQuota } from './_shared/ratelimit';
 import { getAgent, loadSystemPrompt, modelId, sanitizeMessages, streamMessage } from './_shared/claude';
 
-export const config: Config = { path: '/api/agent-chat' };
+// Served at /api/agent-chat by the /api/* rewrite in netlify.toml (a custom config.path was shadowed by the SPA rule).
+export const config: Config = {};
 
 export const handler = guarded(async (req) => {
   const { user } = await requireAdmin(req);

@@ -9,7 +9,8 @@ import { guarded, json, requireAdmin } from './_shared/auth';
 import { readDeployStatus } from './_shared/ratelimit';
 import { listAgents } from './_shared/claude';
 
-export const config: Config = { path: '/api/agent-list' };
+// Served at /api/agent-list by the /api/* rewrite in netlify.toml (a custom config.path was shadowed by the SPA rule).
+export const config: Config = {};
 
 export const handler = guarded(async (req) => {
   await requireAdmin(req);

@@ -12,7 +12,8 @@ import { readDeployStatus, takeQuota } from './_shared/ratelimit';
 import { validateFiles } from './_shared/allowlist';
 import { blobShas, commitFiles, getHead, type GitHubDeps } from './_shared/github';
 
-export const config: Config = { path: '/api/agent-approve' };
+// Served at /api/agent-approve by the /api/* rewrite in netlify.toml (a custom config.path was shadowed by the SPA rule).
+export const config: Config = {};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface StoredFile {

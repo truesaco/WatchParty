@@ -8,7 +8,8 @@ import type { Config } from '@netlify/functions';
 import { createClient } from '@supabase/supabase-js';
 import { isLeagueId } from '../../src/lib/leagues';
 
-export const config: Config = { path: '/api/matches' };
+// Served at /api/matches by the /api/* rewrite in netlify.toml (a custom config.path was shadowed by the SPA rule).
+export const config: Config = {};
 
 export const DEFAULT_DAYS = 10;
 export const MAX_DAYS = 14;
