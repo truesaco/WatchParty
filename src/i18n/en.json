@@ -41,7 +41,6 @@
   "time.et": "{time} ET",
   "time.today": "Today",
   "time.tomorrow": "Tomorrow",
-
   "home.title": "Matches",
   "home.subtitle": "Pick a match, then find a bar showing it.",
   "home.league.label": "Competition",
@@ -59,7 +58,6 @@
   "home.emptyLeague.body": "Try another competition, or see them all.",
   "home.emptyLeague.btn": "Show all competitions",
   "home.offlineNone": "You're offline and no matches are saved yet.",
-
   "match.back": "All matches",
   "match.barsTitle": "Bars showing this match",
   "match.city.label": "City",
@@ -76,7 +74,6 @@
   "match.notFound.title": "We can't find that match",
   "match.notFound.body": "It may have been removed. Head back to the matches.",
   "match.kickoff": "Kickoff",
-
   "venue.featured": "Featured",
   "venue.demo": "Demo",
   "venue.demo.note": "Venues marked Demo are made-up examples.",
@@ -89,7 +86,6 @@
   "venue.call.label": "Call {name}",
   "venue.website": "Website",
   "venue.website.label": "Website of {name}, opens in a new tab",
-
   "auth.listBar": "List your bar",
   "auth.sheet.listBar": "Log in or create an account to list your bar.",
   "auth.cancel": "Cancel",
@@ -126,7 +122,6 @@
   "auth.admin.needsGoogle": "Sign in with Google to open admin pages",
   "auth.guard.owner": "Log in to open your venue.",
   "account.btn.logout": "Log out",
-
   "err.email.required": "Enter your email.",
   "err.email.invalid": "Enter a valid email, like name@example.com.",
   "err.password.required": "Enter your password.",
@@ -141,7 +136,6 @@
   "err.google.cancelled": "Google sign-in was cancelled.",
   "err.google.failed": "Google sign-in didn't work. Try again, or use your email.",
   "err.session": "Your session ended. Log in to continue.",
-
   "status.loggingIn": "Logging in…",
   "status.creating": "Creating your account…",
   "status.sending": "Sending…",
@@ -150,7 +144,6 @@
   "status.slow": "This is taking longer than usual.",
   "status.loggedIn": "You're logged in.",
   "status.loggedOut": "You're logged out.",
-
   "account.title": "Account",
   "account.signedOut.body": "Browse matches and bars without an account. Log in to list your bar.",
   "account.signedInAs": "Signed in as {email}",
@@ -168,7 +161,6 @@
   "account.venue.pending": "Pending approval",
   "account.venue.live": "Live",
   "account.venue.hidden": "Hidden",
-
   "owner.title": "My venue",
   "owner.offline": "You're offline. Changes need a connection.",
   "owner.create.title": "Create your venue",
@@ -210,7 +202,6 @@
   "owner.removed": "Removed from your list.",
   "owner.featured.card": "Want to appear first? Featured spots are set up by WatchParty.",
   "owner.featured.link": "See Featured",
-
   "admin.title": "Admin",
   "admin.notAdmin": "This page is for admins.",
   "admin.agentsLink": "Agent Console",
@@ -249,7 +240,6 @@
   "admin.match.recent": "Matches added by hand",
   "admin.err.teams": "Enter both team names.",
   "admin.err.kickoff": "Choose a date and time.",
-
   "console.title": "Agent Console",
   "console.chatOff": "Chat is off: no Claude API key",
   "console.approveOff": "Approve is off: no GitHub token",
@@ -279,7 +269,6 @@
   "console.chat.you": "You",
   "console.chat.declined": "The agent declined this request.",
   "console.chat.failed": "The agent is unavailable. Try again.",
-
   "howItWorks.title": "How WatchParty works",
   "howItWorks.fans.title": "For fans",
   "howItWorks.fans.1": "Pick a match from the list.",
@@ -291,7 +280,6 @@
   "howItWorks.owners.3": "Fans find you. Ask about Featured to appear first.",
   "howItWorks.cta.fan": "Find a match",
   "howItWorks.cta.owner": "List your bar",
-
   "forBars.title": "Fill your seats on match day",
   "forBars.intro": "Fans pick a match and look for a bar that shows it. Make sure yours is on the list.",
   "forBars.free.title": "Listing is free",
@@ -306,7 +294,6 @@
   "forBars.terms": "When you list a match, you confirm you have the right to show that broadcast publicly. WatchParty doesn't check broadcast rights.",
   "forBars.cta": "List your bar",
   "contact.cta": "Contact us",
-
   "resources.title": "Resources",
   "resources.data.title": "Match data",
   "resources.data.body": "Match schedules and team badges come from TheSportsDB.",
@@ -327,11 +314,12 @@
   "resources.demo.body": "Venues marked Demo are made-up examples, not real businesses.",
   "resources.help.title": "Help",
   "resources.help.body": "Questions? Contact us.",
-
   "match.title": "{home} vs {away}",
   "owner.btn.edit": "Edit",
   "owner.btn.edit.label": "Edit {home} vs {away}",
   "admin.owner.name": "Owner: {name}",
   "admin.matches.empty": "No upcoming matches added by hand yet.",
-  "admin.tabs.label": "Admin sections"
+  "admin.tabs.label": "Admin sections",
+  "theme.toLight": "Switch to light mode",
+  "theme.toDark": "Switch to dark mode"
 }

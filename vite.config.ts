@@ -28,8 +28,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#EEF3FB',
-        theme_color: '#EEF3FB',
+        background_color: '#F3F5FB',
+        theme_color: '#F3F5FB',
         categories: ['sports', 'food', 'lifestyle'],
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -81,16 +81,9 @@ export default defineConfig({
               sameOrigin && url.pathname.startsWith('/api/') && url.pathname !== '/api/matches',
             handler: 'NetworkOnly',
           },
-          {
-            // Team badges: public, rarely change. Opaque (status 0) responses are fine for <img>.
-            urlPattern: ({ url }) => url.hostname === 'r2.thesportsdb.com',
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'team-badges',
-              expiration: { maxEntries: 200, maxAgeSeconds: 30 * 24 * 60 * 60 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
+          // Team badges (r2.thesportsdb.com) are NOT handled by the service worker: a SW fetch() is governed by
+          // connect-src, which does not list that host, so every badge failed. The browser loads them directly
+          // under img-src and keeps them in its HTTP cache.
         ],
       },
       devOptions: { enabled: false },

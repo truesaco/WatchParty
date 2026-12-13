@@ -1,84 +1,68 @@
-/* WatchParty design tokens. Liquid Glass-inspired (no Apple assets). Owner: Sable.
- * Light is default (sky / mint / lilac wash, systemBlue-like accent); dark via prefers-color-scheme (neutral near-black, blue accent).
- * Glass = bars, cards, segmented controls, sheets and toasts. Text always sits on a glass that is mostly white (light) or
- * mostly charcoal (dark), and text colours are only --label / --label-2 on it.
- *
- * CONTRAST (WCAG 2.2 AA; WCAG relative-luminance formula, hand-computed; re-run with
- * knowledge/.../examples/01-contrast-over-glass.mjs). "Worst glass" = bars at alpha .72 (light) / .80 (dark) over the
- * worst flat backdrop that can scroll under them (black in light, white in dark).
- *   pair                                     light     dark
- *   --label on --bg wash (darkest spot)      13.4      18.0
- *   --label on white card                    17.0      -
- *   --label-2 on --bg wash (darkest spot)    8.8       12.0
- *   --label on worst glass (bar)             8.5       8.2
- *   --label-2 on worst glass (bar)           5.5       5.9
- *   --accent text on white / on --bg wash    5.6 / 5.0 (dark: --accent-text on --bg 8.5)
- *   --on-accent on --accent (buttons)        5.6       4.6
- *   --danger text on white / on --bg wash    5.8 / 4.7 (dark 7.0)
- *   --on-danger on --danger                  5.8       6.8
- *   --featured-ink on --featured-bg          6.7       9.0
- *   --ok-ink on --ok-bg (Sound on pill)      5.8       8.7
- *   --info-ink on --info-bg                  7.9       7.7
- *   --warn-ink on --warn-bg                  8.0       9.0
- *   --off-ink on --off-bg                    8.9       >7
- *   --control-edge (input border, UI part)   4.1 white / 3.3 wash (needs 3)   dark 6.0
- *   --focus ring on --bg / white             5.0 / 5.6   dark 8.5
- * Rule: on glass use only --label / --label-2 for text. */
+/* WatchParty design tokens. "Night match": Apple Sports-style dark, Liquid Glass-inspired (no Apple assets).
+ * Two themes: Day match (light) and Night match (dark, like a stadium at night); header toggle, default = device setting.
+ * Night: deep navy base, vivid blue / violet / orange stadium-light glows,
+ * faint pitch lines, translucent navy glass for bars and cards, white tiles behind team logos, gradient brand mark.
+ * CONTRAST (WCAG 2.2 AA, computed by scripts in the session with the WCAG formula; worst case = glass over the
+ * brightest glow): --label 15+:1, --label-2 8+:1, --accent-text 7+:1, white on --accent / gradient stops >= 4.9:1,
+ * --featured-ink, --ok-ink >= 7:1 on their tints. Rule: on glass use only --label / --label-2 / --accent-text for text. */
 :root {
-  color-scheme: light dark;
-  /* Brand */
-  --brand: #0a60e0;
+  color-scheme: light;
+  /* Day match (light) */
+  --brand: #2563eb;
+  --brand-grad: linear-gradient(135deg, #3d7bff 0%, #8b5cff 52%, #ff6a3d 100%);
   --on-brand: #ffffff;
-  /* Semantic color, light */
-  --bg: #eef3fb;                    /* base under the wash */
-  --wash-1: #d5e7ff;                /* sky */
-  --wash-2: #e9e2fa;                /* lilac */
-  --wash-3: #ddf3e8;                /* mint */
-  --surface: #ffffff;               /* opaque: inputs, skip link, solid fallbacks */
+  --bg: #f3f5fb;
+  --wash-1: rgb(61 123 255 / 0.30);
+  --wash-2: rgb(139 92 255 / 0.22);
+  --wash-3: rgb(255 106 61 / 0.20);
+  --pitch-line: rgb(20 40 110 / 0.06);
+  --surface: #ffffff;
   --surface-elevated: #ffffff;
-  --fill: #e4e8f0;                  /* chips, skeleton base, segmented track, inset wells */
-  --label: #1c1c1e;
-  --label-2: #3c3c43;
-  --separator: rgb(60 60 67 / 0.18);   /* decorative only */
-  --control-edge: #7c7c84;          /* input borders, toggle off track (>=3:1) */
-  --accent: #0a60e0;
-  --accent-hover: #0850bc;
-  --accent-text: #0a60e0;           /* accent used as text/link colour */
-  --accent-tint: rgb(10 96 224 / 0.12);
-  --accent-glow: rgb(10 96 224 / 0.3);
+  --fill: rgb(20 30 70 / 0.07);
+  --label: #0f1222;
+  --label-2: #3d4259;
+  --separator: rgb(20 30 70 / 0.12);
+  --control-edge: #767b93;
+  --accent: #2563eb;
+  --accent-hover: #1d4fd8;
+  --accent-grad: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+  --accent-text: #1d4fd8;
+  --accent-tint: rgb(37 99 235 / 0.12);
+  --accent-glow: rgb(60 90 255 / 0.32);
   --on-accent: #ffffff;
-  --focus: #0a60e0;
+  --focus: #1d4fd8;
   --danger: #c4261c;
   --on-danger: #ffffff;
-  --featured-bg: #ffefd6;
+  --featured-bg: #fff1dc;
   --featured-ink: #8a3f00;
-  --featured-edge: #c26a00;
-  --ok-bg: #ddf6e6;
+  --featured-edge: #e08a10;
+  --ok-bg: #dcf7e8;
   --ok-ink: #0b6b33;
-  --info-bg: #dceaff;
-  --info-ink: #0a3f94;
+  --info-bg: #e2ebff;
+  --info-ink: #1a3f9a;
   --warn-bg: #fff0db;
   --warn-ink: #7a3500;
-  --off-bg: #e7e8ee;
-  --off-ink: #3c3c43;
-  /* Liquid Glass material. Tint is an rgb triplet so alpha can be forced to 1 for fallbacks. */
+  --off-bg: rgb(20 30 70 / 0.07);
+  --off-ink: #3d4259;
   --glass-tint: 255 255 255;
-  --glass-alpha: 0.72;              /* bars: header, footer, sticky headings, toast */
-  --card-alpha: 0.66;               /* cards sit on the wash only, never over black */
-  --glass-blur: 24px;
-  --glass-saturate: 180%;
-  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.6);
-  --glass-line: rgb(255 255 255 / 0.6);          /* 1px highlight border */
-  --glass-hairline: rgb(60 60 67 / 0.1);         /* outer hairline so white glass reads on a light wash */
+  --glass-alpha: 0.72;
+  --card-alpha: 0.70;
+  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.8);
+  --glass-line: rgb(255 255 255 / 0.75);
+  --glass-hairline: rgb(20 30 70 / 0.10);
+  --control-bg: rgb(255 255 255 / 0.8);
+  --thumb-bg: #ffffff;
+  --shadow-card: 0 1px 2px rgb(20 40 110 / 0.06), 0 10px 30px rgb(20 40 110 / 0.10);
+  --shadow-float: 0 2px 8px rgb(20 40 110 / 0.12), 0 18px 48px rgb(20 40 110 / 0.20);
+  --glass-blur: 28px;
+  --glass-saturate: 170%;
   --glass-bg: rgb(var(--glass-tint) / var(--glass-alpha));
   --card-bg: rgb(var(--glass-tint) / var(--card-alpha));
   --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  --control-bg: rgb(255 255 255 / 0.78);         /* glass pill buttons and chips */
-  --thumb-bg: #ffffff;                           /* selected segment */
-  /* Type: Large Title 34 / Title 22 / Headline 17 sb / Body 17 / Callout 16 / Footnote 13 / Caption 12 (rem) */
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, Inter, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  /* Type */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, Inter, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --text-large-title: 2.125rem;
+  --text-large-title: 2.5rem;
   --text-title: 1.375rem;
   --text-headline: 1.0625rem;
   --text-body: 1.0625rem;
@@ -99,16 +83,15 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --space-7: 3rem;
-  --radius-card: 22px;
-  --radius-control: 14px;
-  --radius-sheet: 28px;
+  --radius-card: 26px;
+  --radius-control: 16px;
+  --radius-sheet: 30px;
   --radius-pill: 999px;
   --tap-min: 44px;
-  --container: 45rem;               /* 720px */
+  --tabbar-h: 64px;
+  --container: 45rem;
   --gutter: 1rem;
-  /* Elevation: layered, soft, cool-tinted */
-  --shadow-card: 0 1px 1px rgb(20 40 90 / 0.04), 0 4px 12px rgb(20 40 90 / 0.06), 0 12px 32px rgb(20 40 90 / 0.06);
-  --shadow-float: 0 2px 6px rgb(20 40 90 / 0.1), 0 14px 40px rgb(20 40 90 / 0.18);
+  /* Elevation */
   /* Motion */
   --dur-fast: 120ms;
   --dur: 220ms;
@@ -116,49 +99,105 @@
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 }
+/* Night match (dark): chosen with the header toggle (data-theme="dark"), or by the device when no choice is saved. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand: #2563eb;
+  --brand-grad: linear-gradient(135deg, #3d7bff 0%, #8b5cff 52%, #ff6a3d 100%);
+  --on-brand: #ffffff;
+  --bg: #060a18;                    /* stadium night navy */
+  --wash-1: rgb(37 99 235 / 0.55);  /* electric blue light, top left */
+  --wash-2: rgb(139 92 255 / 0.42); /* violet, top right */
+  --wash-3: rgb(255 106 61 / 0.30); /* orange floodlight, bottom */
+  --pitch-line: rgb(255 255 255 / 0.05);
+  --surface: #121933;               /* opaque: inputs, skip link, solid fallbacks */
+  --surface-elevated: #1b2347;
+  --fill: rgb(255 255 255 / 0.09);  /* chips, skeleton base, segmented track */
+  --label: #ffffff;
+  --label-2: #c3c9e0;
+  --separator: rgb(255 255 255 / 0.10);
+  --control-edge: #8790b3;
+  --accent: #2563eb;                /* white on it 5.2:1 */
+  --accent-hover: #3b74f0;
+  --accent-grad: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%); /* white on both stops >= 5.2:1 */
+  --accent-text: #8fb5ff;
+  --accent-tint: rgb(96 140 255 / 0.18);
+  --accent-glow: rgb(80 110 255 / 0.45);
+  --on-accent: #ffffff;
+  --focus: #8fb5ff;
+  --danger: #ff6b63;
+  --on-danger: #1a0000;
+  --featured-bg: rgb(255 181 71 / 0.16);
+  --featured-ink: #ffc56b;
+  --featured-edge: #ffb547;
+  --ok-bg: rgb(52 211 153 / 0.16);
+  --ok-ink: #6ee7b7;
+  --info-bg: rgb(96 140 255 / 0.18);
+  --info-ink: #b8cfff;
+  --warn-bg: rgb(255 181 71 / 0.16);
+  --warn-ink: #ffc56b;
+  --off-bg: rgb(255 255 255 / 0.09);
+  --off-ink: #c3c9e0;
+  --glass-tint: 16 22 48;
+  --glass-alpha: 0.66;              /* bars: header, tab bar, sticky headings, toast */
+  --card-alpha: 0.52;               /* cards */
+  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  --glass-line: rgb(255 255 255 / 0.12);
+  --glass-hairline: rgb(0 0 0 / 0.4);
+  --control-bg: rgb(255 255 255 / 0.10);
+  --thumb-bg: rgb(255 255 255 / 0.22);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px rgb(0 0 0 / 0.35);
+  --shadow-float: 0 2px 8px rgb(0 0 0 / 0.45), 0 18px 48px rgb(0 0 0 / 0.55);
+}
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0b0b0f;
-    --wash-1: #162544;
-    --wash-2: #231b3d;
-    --wash-3: #0f2a2c;
-    --surface: #1c1c1f;
-    --surface-elevated: #2a2a2e;
-    --fill: #2c2c31;
-    --label: #f5f5f7;
-    --label-2: #d1d1d6;
-    --separator: rgb(255 255 255 / 0.14);
-    --control-edge: #8e8e93;
-    --accent: #1e6feb;
-    --accent-hover: #3a82f0;
-    --accent-text: #6caeff;
-    --accent-tint: rgb(108 174 255 / 0.18);
-    --accent-glow: rgb(30 111 235 / 0.4);
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --brand: #2563eb;
+    --brand-grad: linear-gradient(135deg, #3d7bff 0%, #8b5cff 52%, #ff6a3d 100%);
+    --on-brand: #ffffff;
+    --bg: #060a18;                    /* stadium night navy */
+    --wash-1: rgb(37 99 235 / 0.55);  /* electric blue light, top left */
+    --wash-2: rgb(139 92 255 / 0.42); /* violet, top right */
+    --wash-3: rgb(255 106 61 / 0.30); /* orange floodlight, bottom */
+    --pitch-line: rgb(255 255 255 / 0.05);
+    --surface: #121933;               /* opaque: inputs, skip link, solid fallbacks */
+    --surface-elevated: #1b2347;
+    --fill: rgb(255 255 255 / 0.09);  /* chips, skeleton base, segmented track */
+    --label: #ffffff;
+    --label-2: #c3c9e0;
+    --separator: rgb(255 255 255 / 0.10);
+    --control-edge: #8790b3;
+    --accent: #2563eb;                /* white on it 5.2:1 */
+    --accent-hover: #3b74f0;
+    --accent-grad: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%); /* white on both stops >= 5.2:1 */
+    --accent-text: #8fb5ff;
+    --accent-tint: rgb(96 140 255 / 0.18);
+    --accent-glow: rgb(80 110 255 / 0.45);
     --on-accent: #ffffff;
-    --focus: #6caeff;
+    --focus: #8fb5ff;
     --danger: #ff6b63;
     --on-danger: #1a0000;
-    --featured-bg: #3a2600;
-    --featured-ink: #ffc266;
-    --featured-edge: #c98a1c;
-    --ok-bg: #123524;
-    --ok-ink: #7ee2a0;
-    --info-bg: #0f2a52;
-    --info-ink: #a9ceff;
-    --warn-bg: #3a2600;
-    --warn-ink: #ffc266;
-    --off-bg: #2c2c31;
-    --off-ink: #d1d1d6;
-    --glass-tint: 28 28 30;
-    --glass-alpha: 0.8;
-    --card-alpha: 0.7;
-    --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.14);
-    --glass-line: rgb(255 255 255 / 0.14);
-    --glass-hairline: rgb(0 0 0 / 0.5);
-    --control-bg: rgb(255 255 255 / 0.12);
-    --thumb-bg: #636368;
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.35);
-    --shadow-float: 0 2px 6px rgb(0 0 0 / 0.5), 0 16px 44px rgb(0 0 0 / 0.6);
+    --featured-bg: rgb(255 181 71 / 0.16);
+    --featured-ink: #ffc56b;
+    --featured-edge: #ffb547;
+    --ok-bg: rgb(52 211 153 / 0.16);
+    --ok-ink: #6ee7b7;
+    --info-bg: rgb(96 140 255 / 0.18);
+    --info-ink: #b8cfff;
+    --warn-bg: rgb(255 181 71 / 0.16);
+    --warn-ink: #ffc56b;
+    --off-bg: rgb(255 255 255 / 0.09);
+    --off-ink: #c3c9e0;
+    --glass-tint: 16 22 48;
+    --glass-alpha: 0.66;              /* bars: header, tab bar, sticky headings, toast */
+    --card-alpha: 0.52;               /* cards */
+    --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.16);
+    --glass-line: rgb(255 255 255 / 0.12);
+    --glass-hairline: rgb(0 0 0 / 0.4);
+    --control-bg: rgb(255 255 255 / 0.10);
+    --thumb-bg: rgb(255 255 255 / 0.22);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px rgb(0 0 0 / 0.35);
+    --shadow-float: 0 2px 8px rgb(0 0 0 / 0.45), 0 18px 48px rgb(0 0 0 / 0.55);
   }
 }
 /* Fallback 1: no backdrop-filter support -> opaque material. */

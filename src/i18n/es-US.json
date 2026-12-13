@@ -41,7 +41,6 @@
   "time.et": "{time} ET",
   "time.today": "Hoy",
   "time.tomorrow": "Mañana",
-
   "home.title": "Partidos",
   "home.subtitle": "Elige un partido y busca un bar que lo pase.",
   "home.league.label": "Competencia",
@@ -59,7 +58,6 @@
   "home.emptyLeague.body": "Prueba otra competencia o míralas todas.",
   "home.emptyLeague.btn": "Ver todas las competencias",
   "home.offlineNone": "Sin conexión y aún no hay partidos guardados.",
-
   "match.back": "Todos los partidos",
   "match.barsTitle": "Bares que pasan este partido",
   "match.city.label": "Ciudad",
@@ -76,7 +74,6 @@
   "match.notFound.title": "No encontramos ese partido",
   "match.notFound.body": "Puede que lo hayan quitado. Vuelve a los partidos.",
   "match.kickoff": "Inicio",
-
   "venue.featured": "Destacado",
   "venue.demo": "Demo",
   "venue.demo.note": "Los locales marcados como Demo son ejemplos inventados.",
@@ -89,7 +86,6 @@
   "venue.call.label": "Llamar a {name}",
   "venue.website": "Sitio web",
   "venue.website.label": "Sitio web de {name}, se abre en una pestaña nueva",
-
   "auth.listBar": "Registra tu bar",
   "auth.sheet.listBar": "Inicia sesión o crea una cuenta para registrar tu bar.",
   "auth.cancel": "Cancelar",
@@ -126,7 +122,6 @@
   "auth.admin.needsGoogle": "Entra con Google para abrir las páginas de administración",
   "auth.guard.owner": "Inicia sesión para abrir tu local.",
   "account.btn.logout": "Cerrar sesión",
-
   "err.email.required": "Escribe tu correo.",
   "err.email.invalid": "Escribe un correo válido, como nombre@ejemplo.com.",
   "err.password.required": "Escribe tu contraseña.",
@@ -141,7 +136,6 @@
   "err.google.cancelled": "Se canceló el inicio de sesión con Google.",
   "err.google.failed": "No pudimos entrar con Google. Inténtalo de nuevo o usa tu correo.",
   "err.session": "Tu sesión terminó. Inicia sesión para continuar.",
-
   "status.loggingIn": "Iniciando sesión…",
   "status.creating": "Creando tu cuenta…",
   "status.sending": "Enviando…",
@@ -150,7 +144,6 @@
   "status.slow": "Está tardando más de lo normal.",
   "status.loggedIn": "Ya iniciaste sesión.",
   "status.loggedOut": "Cerraste sesión.",
-
   "account.title": "Cuenta",
   "account.signedOut.body": "Mira partidos y bares sin cuenta. Inicia sesión para registrar tu bar.",
   "account.signedInAs": "Sesión iniciada como {email}",
@@ -168,7 +161,6 @@
   "account.venue.pending": "Pendiente de aprobación",
   "account.venue.live": "Publicado",
   "account.venue.hidden": "Oculto",
-
   "owner.title": "Mi local",
   "owner.offline": "Sin conexión. Para hacer cambios necesitas internet.",
   "owner.create.title": "Crea tu local",
@@ -210,7 +202,6 @@
   "owner.removed": "Se quitó de tu lista.",
   "owner.featured.card": "¿Quieres salir primero? WatchParty activa los lugares Destacados.",
   "owner.featured.link": "Ver Destacado",
-
   "admin.title": "Administración",
   "admin.notAdmin": "Esta página es solo para administradores.",
   "admin.agentsLink": "Consola de agentes",
@@ -249,7 +240,6 @@
   "admin.match.recent": "Partidos agregados a mano",
   "admin.err.teams": "Escribe los dos equipos.",
   "admin.err.kickoff": "Elige una fecha y una hora.",
-
   "console.title": "Consola de agentes",
   "console.chatOff": "El chat está apagado: falta la clave de la API de Claude",
   "console.approveOff": "Aprobar está apagado: falta el token de GitHub",
@@ -279,7 +269,6 @@
   "console.chat.you": "Tú",
   "console.chat.declined": "El agente rechazó esta solicitud.",
   "console.chat.failed": "El agente no está disponible. Inténtalo de nuevo.",
-
   "howItWorks.title": "Cómo funciona WatchParty",
   "howItWorks.fans.title": "Para fans",
   "howItWorks.fans.1": "Elige un partido de la lista.",
@@ -291,7 +280,6 @@
   "howItWorks.owners.3": "Los fans te encuentran. Pregunta por Destacado para salir primero.",
   "howItWorks.cta.fan": "Buscar un partido",
   "howItWorks.cta.owner": "Registra tu bar",
-
   "forBars.title": "Llena tu bar los días de partido",
   "forBars.intro": "Los fans eligen un partido y buscan dónde verlo. Asegúrate de que tu bar esté en la lista.",
   "forBars.free.title": "Anunciarte es gratis",
@@ -306,7 +294,6 @@
   "forBars.terms": "Al anunciar un partido confirmas que tienes derecho a pasar esa transmisión en público. WatchParty no verifica los derechos de transmisión.",
   "forBars.cta": "Registra tu bar",
   "contact.cta": "Escríbenos",
-
   "resources.title": "Recursos",
   "resources.data.title": "Datos de partidos",
   "resources.data.body": "Los horarios de los partidos y los escudos de los equipos vienen de TheSportsDB.",
@@ -327,11 +314,12 @@
   "resources.demo.body": "Los locales marcados como Demo son ejemplos inventados, no negocios reales.",
   "resources.help.title": "Ayuda",
   "resources.help.body": "¿Preguntas? Escríbenos.",
-
   "match.title": "{home} vs {away}",
   "owner.btn.edit": "Editar",
   "owner.btn.edit.label": "Editar {home} vs {away}",
   "admin.owner.name": "Dueño: {name}",
   "admin.matches.empty": "Aún no hay partidos próximos agregados a mano.",
-  "admin.tabs.label": "Secciones de administración"
+  "admin.tabs.label": "Secciones de administración",
+  "theme.toLight": "Cambiar a modo claro",
+  "theme.toDark": "Cambiar a modo oscuro"
 }
