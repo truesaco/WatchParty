@@ -140,7 +140,7 @@ Set in Netlify → Site configuration → Environment variables. Give every vari
 | `ANTHROPIC_API_KEY` | Functions; Production only | `agent-chat`, `agent-job-background` | **yes** | **Not set in v1 (D20).** When added: Production context only (D21). doc 06 |
 | `GITHUB_TOKEN` | Functions; Production only | agent-approve **only** | **yes** | One fine-grained PAT: this repo only, Contents read/write (D4). **Not set in v1 (D20).** When added: Production context only (D21). |
 | `SITE_ID` | Functions; Production | `deploy-succeeded` (D24 item 3) | no | The Netlify site ID, set explicitly. The function inserts a `deploy_log` row only when the event's `site_id` equals it; unset means no rows (fails closed). Whether Netlify also injects it at runtime is to verify. |
-| `INTERNAL_JOB_SECRET` | Functions; Production | `refresh-matches`, `agent-job-start` and their background functions | **yes** | Shared secret on the internal call that starts a background function |
+| `INTERNAL_JOB_SECRET` | Functions; Production | `refresh-matches`, `agent-job-start` and their background functions | **yes** | Shared secret on the internal call that starts a background function. Optional for the match refresh: when it is not set, `refresh-matches` and `refresh-matches-background` derive one from `SUPABASE_SERVICE_ROLE_KEY` (HMAC-SHA256, `_shared/internal-secret.ts`). The Agent Console still needs it set |
 
 The repository is not an env var: `_shared/github.ts` fixes it to `truesaco/WatchParty` (D4: one repo, one token).
 

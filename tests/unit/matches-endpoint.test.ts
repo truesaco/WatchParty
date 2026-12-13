@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { handleMatches, parseQuery, publicKeyFromEnv, type MatchRecord, type MatchesDeps } from '../../netlify/functions/matches.mts';
 import { handleRefresh, secretMatches } from '../../netlify/functions/refresh-matches-background.mts';
 import { triggerRefresh } from '../../netlify/functions/refresh-matches.mts';
+import { internalJobSecret } from '../../netlify/functions/_shared/internal-secret';
 
 const NOW = Date.parse('2026-12-12T15:00:00Z');
 const row = (o: Partial<MatchRecord> = {}): MatchRecord => ({
@@ -146,5 +147,39 @@ describe('refresh-matches (scheduled trigger)', () => {
     expect((await triggerRefresh({ siteUrl: 'https://x.test', secret: undefined, fetch: f as never })).ok).toBe(false);
     expect((await triggerRefresh({ siteUrl: undefined, secret: 's', fetch: f as never })).ok).toBe(false);
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe('internal job secret', () => {
+  it('uses INTERNAL_JOB_SECRET when set', () => {
+    expect(internalJobSecret({ INTERNAL_JOB_SECRET: 'abc', SUPABASE_SERVICE_ROLE_KEY: 'k' })).toEqual({ secret: 'abc', source: 'env' });
+  });
+
+  it('derives a stable secret from the service key when INTERNAL_JOB_SECRET is missing or blank', () => {
+    const a = internalJobSecret({ SUPABASE_SERVICE_ROLE_KEY: 'service-key' });
+    const b = internalJobSecret({ INTERNAL_JOB_SECRET: '  ', SUPABASE_SERVICE_ROLE_KEY: 'service-key' });
+    expect(a.source).toBe('derived');
+    expect(a.secret).toBe(b.secret);
+    expect(a.secret).toMatch(/^[0-9a-f]{64}$/);
+    expect(a.secret).not.toContain('service-key');
+    expect(internalJobSecret({ SUPABASE_SERVICE_ROLE_KEY: 'other-key' }).secret).not.toBe(a.secret);
+  });
+
+  it('fails closed with neither variable', () => {
+    expect(internalJobSecret({})).toEqual({ secret: undefined, source: 'missing' });
+  });
+
+  it('the trigger and the background function agree on the derived secret', async () => {
+    const { secret } = internalJobSecret({ SUPABASE_SERVICE_ROLE_KEY: 'service-key' });
+    let seen: Request | undefined;
+    const f = vi.fn(async (url: URL, init: RequestInit) => {
+      seen = new Request(url, init);
+      return new Response(null, { status: 202 });
+    });
+    expect((await triggerRefresh({ siteUrl: 'https://watchparty.test', secret, fetch: f as unknown as typeof fetch })).ok).toBe(true);
+    const run = vi.fn(async () => ({ rows: [], calls: 0, errors: [], leagues: [] }));
+    const res = await handleRefresh(seen!, { secret, run: run as never, save: vi.fn(async () => {}) });
+    expect(res.status).toBe(200);
+    expect(run).toHaveBeenCalledOnce();
   });
 });

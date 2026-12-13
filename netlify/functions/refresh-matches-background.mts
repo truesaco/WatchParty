@@ -1,11 +1,12 @@
 // Background function (15 min limit; the client gets 202 and no body). Called only by `refresh-matches`
 // with `x-internal-secret`. The only place that talks to TheSportsDB, and (with the service role) the only
 // writer of `matches` rows from the feed. Never deletes anything: a failed refresh keeps the old rows.
-// Reads env: INTERNAL_JOB_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TSDB_KEY (optional, default 123).
+// Reads env: INTERNAL_JOB_SECRET (or derived from the service key, _shared/internal-secret.ts), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TSDB_KEY (optional, default 123).
 // Raw-response cache in Netlify Blobs is not wired: @netlify/blobs is not a dependency yet (see hand-off).
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { refreshMatches, type MatchRow, type RefreshResult } from './_shared/tsdb';
+import { internalJobSecret } from './_shared/internal-secret';
 
 export interface RefreshDeps {
   secret: string | undefined;
@@ -29,6 +30,8 @@ export function secretMatches(provided: string | null, expected: string | undefi
 
 export async function handleRefresh(req: Request, deps: RefreshDeps): Promise<Response> {
   if (!secretMatches(req.headers.get('x-internal-secret'), deps.secret)) {
+    // The caller already got 202 from Netlify, so this log line is the only trace of a rejected call.
+    console.error('refresh-matches-background: unauthorized', deps.secret ? 'secret mismatch' : 'no internal secret set');
     return new Response(JSON.stringify({ error: 'unauthorized' }), {
       status: 401,
       headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
@@ -38,6 +41,7 @@ export async function handleRefresh(req: Request, deps: RefreshDeps): Promise<Re
 
   const newest = deps.newestUpdate ? await deps.newestUpdate() : null;
   if (newest !== null && (deps.now?.() ?? Date.now()) - newest < COOLDOWN_MS) {
+    console.log('refresh-matches-background: skipped (cooldown)');
     return new Response(JSON.stringify({ skipped: 'cooldown' }), { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }
 
@@ -53,7 +57,7 @@ export async function handleRefresh(req: Request, deps: RefreshDeps): Promise<Re
 
 function realDeps(): RefreshDeps {
   return {
-    secret: process.env.INTERNAL_JOB_SECRET,
+    secret: internalJobSecret().secret,
     run: () =>
       refreshMatches({
         fetch,
@@ -85,4 +89,11 @@ function realDeps(): RefreshDeps {
   };
 }
 
-export default async (req: Request): Promise<Response> => handleRefresh(req, realDeps());
+export default async (req: Request): Promise<Response> => {
+  try {
+    return await handleRefresh(req, realDeps());
+  } catch (e) {
+    console.error('refresh-matches-background: failed', e instanceof Error ? e.message : String(e));
+    return new Response(null, { status: 500 });
+  }
+};
