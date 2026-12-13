@@ -321,5 +321,12 @@
   "admin.matches.empty": "No upcoming matches added by hand yet.",
   "admin.tabs.label": "Admin sections",
   "theme.toLight": "Switch to light mode",
-  "theme.toDark": "Switch to dark mode"
+  "theme.toDark": "Switch to dark mode",
+  "resources.team.title": "How this app was built",
+  "resources.team.body": "WatchParty was designed, built and tested by a team of 14 AI agents made with Claude Code: an orchestrator that runs the team, a software architect, a sports data engineer, a Supabase engineer, a PWA engineer, a security engineer, a QA engineer, a Netlify engineer, a front-end engineer, a product lead, an agent-console engineer, an agent builder, and two Apple-style designers (Sable for UI and Wren for UX). Each agent has its own skills, a knowledge folder of notes from official docs, and a model picked for its job.",
+  "resources.team.note": "The in-app Agent Console (admin only) lists every agent. Chat and Approve stay off in this version because there is no paid Claude API key.",
+  "resources.links.title": "Everything this project relies on",
+  "resources.links.project": "This project",
+  "resources.links.docs": "Official docs",
+  "resources.links.newTab": "(opens in a new tab)"
 }

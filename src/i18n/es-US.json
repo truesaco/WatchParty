@@ -321,5 +321,12 @@
   "admin.matches.empty": "Aún no hay partidos próximos agregados a mano.",
   "admin.tabs.label": "Secciones de administración",
   "theme.toLight": "Cambiar a modo claro",
-  "theme.toDark": "Cambiar a modo oscuro"
+  "theme.toDark": "Cambiar a modo oscuro",
+  "resources.team.title": "Cómo se hizo esta app",
+  "resources.team.body": "WatchParty fue diseñada, construida y probada por un equipo de 14 agentes de IA creados con Claude Code: un agente orquestador que dirige al equipo y agentes especializados en arquitectura de software, datos deportivos, Supabase, PWA, seguridad, QA, Netlify, front-end, producto, la consola de agentes y la creación de agentes, además de dos agentes de diseño al estilo Apple (Sable para la interfaz y Wren para la experiencia). Cada agente tiene sus propias habilidades, una carpeta de conocimiento con notas de la documentación oficial y un modelo elegido para su trabajo.",
+  "resources.team.note": "La Consola de agentes (solo para administradores) muestra a cada agente. El chat y Aprobar siguen apagados en esta versión porque no hay una clave de pago de la API de Claude.",
+  "resources.links.title": "Todo lo que usa este proyecto",
+  "resources.links.project": "Este proyecto",
+  "resources.links.docs": "Documentación oficial",
+  "resources.links.newTab": "(se abre en una pestaña nueva)"
 }

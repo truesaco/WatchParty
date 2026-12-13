@@ -326,3 +326,7 @@ fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
   .venue-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: var(--space-4); }
   .title-large { font-size: 3.25rem; }
 }
+
+/* Resources: link lists, each row a 44px tap target. */
+.link-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.link-list a { display: flex; align-items: center; min-height: var(--tap-min); }
