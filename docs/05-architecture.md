@@ -130,6 +130,7 @@ Set in Netlify → Site configuration → Environment variables. Give every vari
 | `ANTHROPIC_API_KEY` | Functions; Production only | `agent-chat`, `agent-job-background` | **yes** | **Not set in v1 (D20).** When added: Production context only (D21). doc 06 |
 | `GITHUB_TOKEN` | Functions; Production only | agent-approve **only** | **yes** | One fine-grained PAT: this repo only, Contents read/write (D4). **Not set in v1 (D20).** When added: Production context only (D21). |
 | `GITHUB_REPO` | Functions | agent functions | no | `truesaco/WatchParty` |
+| `SITE_ID` | Functions; Production | `deploy-succeeded` (D24 item 3) | no | The Netlify site ID, set explicitly. The function inserts a `deploy_log` row only when the event's `site_id` equals it; unset means no rows (fails closed). Whether Netlify also injects it at runtime is to verify. |
 | `INTERNAL_JOB_SECRET` | Functions; Production | `refresh-matches`, `agent-job-start` and their background functions | **yes** | Shared secret on the internal call that starts a background function |
 
 **Not in Netlify at all:** the Google OAuth client secret (D22). It lives only in the Supabase dashboard (Authentication → Providers → Google). It is not a Netlify variable, not under `VITE_` or `SUPABASE_`, and not in the repo. The Google client's authorized redirect URI is the Supabase callback (`https://<project-ref>.supabase.co/auth/v1/callback`), not our site. Set up the Google client once, for the one Supabase project (D23).

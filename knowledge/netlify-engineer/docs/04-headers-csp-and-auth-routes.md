@@ -1,6 +1,8 @@
 # Headers, the per-context CSP, and auth routes (D22, F5)
 
-Retrieved: 2026-12-13. **Netlify's docs were not reachable from this session on 2026-12-13** (the agent proxy refused docs.netlify.com with 403), so every Netlify behaviour below is **to verify**. Do not change the build on these claims until the test in §4 passes on a real Deploy Preview.
+Retrieved: 2026-12-13. **Netlify's docs were not reachable from this session on 2026-12-13** (the agent proxy refused docs.netlify.com with 403), so every Netlify behaviour below is **to verify**. Do not change the build on these claims until the test in §4 passes on the first production deploy (Deploy Previews are off, D23).
+
+**Decision: [ADR 0002](../../../docs/adr/0002-all-headers-in-generated-headers-file.md) (accepted 2026-12-13).** Every response header comes from one generated file, `dist/_headers`, written by `scripts/write-csp.mjs`. `netlify.toml` has **no `[[headers]]`**. That replaces the split plan that used to be here (CSP in `dist/_headers`, other headers in `netlify.toml`). §2 is therefore resolved, and the `netlify.toml` header snippet in §3 is no longer used. The rest of this note is still valid for the `/auth/*` test and fallbacks.
 
 Supabase's redirect-URL rules are sourced: `knowledge/security-engineer/docs/04-supabase-auth-password-oauth.md` (Supabase MDX, retrieved 2026-12-13).
 
@@ -17,31 +19,29 @@ A static `Content-Security-Policy` in `netlify.toml` cannot carry both values. T
 1. Read `VITE_SUPABASE_URL` from the build environment.
 2. Accept `https://<ref>.supabase.co`. Accept `http://127.0.0.1:54321` only on a local build (outside Netlify). Otherwise exit non-zero, so the build (and the deploy) fails closed.
 3. Write `dist/_headers` with one `/*` block: the full CSP for that host, from `docs/05-architecture.md` §5.
-4. `netlify.toml` keeps the other headers and no longer carries a CSP line, so only one source sets the CSP.
+4. The same generated file carries every other header block (ADR 0002): `/*` security headers, `/auth/*`, `/sw.js`, the manifest and `/assets/*`. `netlify.toml` has no `[[headers]]`, so there is one source for all headers.
 
 Why not `[context.deploy-preview]` header overrides: the support for header blocks inside context tables is not sourced. Why not a `public/_headers` file: it is on the D6/D19 deny-list and would hold one static host.
 
-The file is written into the publish directory (`dist`) after `vite build`. We keep no `public/_headers`, so nothing else writes that file. (Netlify's precedence rules between `_headers` and `netlify.toml`: **to verify**.)
+The file is written into the publish directory (`dist`) after `vite build`. We keep no `public/_headers`, so nothing else writes that file.
 
 Build-time variables used: `VITE_SUPABASE_URL` (Builds scope, per context, not secret, D21). `VITE_*` values are public by design, so the CSP host is not a secret.
 
-## 2. Merging `_headers` with `netlify.toml` (to verify)
+## 2. Merging headers (resolved by ADR 0002; one remaining question)
 
-The CSP comes from `dist/_headers` and the other headers come from `netlify.toml`, for the same `/*` path. Netlify's documented merge or precedence for different header names on one path is **not sourced**. The test in §4 checks the result on a real response. If the test shows missing headers, the fallback is for the build step to write the whole header set into `dist/_headers` and keep `netlify.toml` free of headers. That is a change to doc 05 §5, so it goes back through the orchestrator.
+There is no `_headers`/`netlify.toml` merge any more, because `netlify.toml` has no headers. The open question is inside `dist/_headers`: `/*` and `/auth/*` both set `Referrer-Policy`, so on `/auth/reset` two values match. Netlify's rule for combining matching blocks is **not sourced**. The `curl -sI` test in §3 and §4 shows which value arrives. If `no-referrer` loses, ADR 0002's fallback applies: move `Referrer-Policy` out of `/*` into the explicit non-auth paths, or add `<meta name="referrer" content="no-referrer">` on the auth pages.
 
 ## 3. `/auth/*` headers and SPA rewrites (to verify)
 
-`netlify.toml` (doc 05 §5):
-```toml
-[[headers]]
-  for = "/auth/*"
-  [headers.values]
-    Cache-Control = "no-store"
-    Referrer-Policy = "no-referrer"
+`dist/_headers` (written by `scripts/write-csp.mjs`, doc 05 §5, ADR 0002):
 ```
-And the SPA fallback `/* /index.html 200`.
+/auth/*
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+```
+And the SPA fallback `/* /index.html 200` in `netlify.toml`.
 
-**Not sourced:** whether Netlify matches a `[[headers]]` path against the requested URL (`/auth/reset`) when the response is a rewrite of `/index.html`. Our working assumption is yes, but it is unverified.
+**Not sourced:** whether Netlify matches a `_headers` path against the requested URL (`/auth/reset`) when the response is a rewrite of `/index.html`. Our working assumption is yes, but it is unverified.
 
 **Test:** (no Deploy Previews in v1, D23: on the first production deploy) `curl -sI "<site>/auth/reset?token_hash=x&type=recovery"` must show `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. Also check `curl -sI "<preview>/"` (no `no-store`). Record the result in this file.
 

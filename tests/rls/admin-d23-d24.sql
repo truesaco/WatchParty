@@ -57,10 +57,6 @@ insert into public.venues(owner_id, name, address, city) values (t.id('b'), 'Bar
 insert into public.venue_matches(venue_id, match_id, sound_on)
   select id, 'tsdb:1', true from public.venues where owner_id = t.id('b');
 reset role;
--- age the venues so the "admin update bumps updated_at" check can see a change (now() is constant inside one transaction)
-set local session_replication_role = replica;
-update public.venues set updated_at = now() - interval '1 day';
-reset session_replication_role;
 
 -- ---------- 1. is_admin(): password-only admin is NOT an admin, Google admin is ----------
 do $$
@@ -212,6 +208,10 @@ do $$
 declare ok jsonb := '[{"method":"oauth","timestamp":1}]'; va uuid; mid text; r record; before_upd timestamptz;
 begin
   select id into va from public.venues where owner_id = t.id('a') and name like 'Bar A (Demo)%';
+  -- age the venue so the updated_at check can see a change (now() is constant inside one transaction)
+  set local session_replication_role = replica;
+  update public.venues set updated_at = now() - interval '1 day';
+  reset session_replication_role;
   perform t.as_user(t.id('a1'), ok);
   assert t.count('select 1 from public.venues') = 3, 'Google admin sees all venues, including pending';
   assert t.count('select 1 from public.profiles') = 5, 'Google admin reads every profile';
@@ -220,7 +220,7 @@ begin
   assert t.count(format('update public.venues set status = ''approved'' where id = %L returning 1', va)) = 1, 'admin approves';
   assert (select updated_at from public.venues where id = va) > before_upd, 'admin update bumps updated_at';
   perform public.admin_set_featured(va, true, null);
-  assert (select (status, is_featured) from public.venues where id = va) = row('approved', true), 'featured + approved';
+  assert (select status = 'approved' and is_featured from public.venues where id = va), 'featured + approved';
   -- manual match
   mid := public.admin_add_match('  EPL ', 'Fulham', 'Brentford', now() + interval '4 days', '4328', ' Craven Cottage ');
   assert mid like 'manual-%', 'manual id prefix';
