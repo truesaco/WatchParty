@@ -2,7 +2,7 @@
 
 Entry: profile menu → "**List my bar**" (fans never see owner setup in onboarding).
 
-1. **Sign in** sheet: email → "Send link" (magic link). Copy: "We'll email you a sign-in link. No password." / "Te enviaremos un enlace para entrar. Sin contraseña."
+1. **Log in / Create account** sheet (D22, full spec in `docs/08-auth-flows.md`): email + password, then a same-size "**Continue with Google**" button under an "or" divider. Intro line: "Log in or create an account to list your bar." / "Inicia sesión o crea una cuenta para registrar tu bar." Forgot password → email link → `/auth/reset`. Email confirmation is off, so sign-up signs the owner in at once and returns them to the "Your bar" form.
 2. **Your bar** form (one screen, grouped): Name, Address (autocomplete), Phone (optional), "TVs with sound?" toggle default *off*. Primary "**Submit for review**", secondary "Cancel". Status after submit: "Pending review — we'll email you when it's live." Owners can still add matches while pending (they show after approval).
 3. **My Bar** tab appears (4th tab, owners only). Empty state: "Add the matches you're showing" + button "**Add match**".
 4. **Add match** form sheet: search field (league filter chips) → pick a match → per-match options: "Sound on" toggle, "Special" text (80 chars, counter), "Reserve tables" link (optional). Cancel · Save.

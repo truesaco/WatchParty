@@ -13,6 +13,7 @@ These documents are the shared context for the team of expert agents that will b
 | 5 | [05-architecture.md](05-architecture.md) | Static Netlify site + Netlify Functions + Supabase: layout, data flow, env vars |
 | 6 | [06-agent-console.md](06-agent-console.md) | The in-app Agent Console: listing agents, chatting through the Claude API, the approve-to-commit flow, security, long jobs |
 | 7 | [07-testing-and-accessibility.md](07-testing-and-accessibility.md) | Test strategy (unit, RLS, end-to-end, PWA) and accessibility (WCAG 2.2 AA) |
+| 8 | [08-auth-flows.md](08-auth-flows.md) | Sign up, log in, forgot and reset password, Continue with Google, the Account tab, errors, accessibility, English and es-US copy |
 | — | [decisions.md](decisions.md) | **Decision log (D1–D18): overrides older text in every other doc.** Netlify Free credit budget, one GitHub token, no MFA in v1, demo venues, deploy counting, no CI and no PostGIS in v1 |
 | — | [adr/](adr/) | Architecture decision records with the full reasoning behind a decision ([0001](adr/0001-venues-read-direct-rpc.md): venues read with a direct database call) |
 | — | [expert-roster.md](expert-roster.md) | The 14 expert agents that design, build, test, deploy and run the app, and the skills they share |

@@ -25,13 +25,14 @@ description: WatchParty's Supabase layer. Postgres schema and migrations (profil
 - The **service-role key bypasses RLS**: Netlify Functions only (match refresh, `deploy-succeeded`, `requireAdmin`, agent tables). Never in client code or public env vars.
 
 ## Auth
-- Email magic link or password. Sessions persist in the PWA.
+- Email + password (sign up, log in, log out, forgot/reset) and Continue with Google (`signInWithOAuth({ provider: 'google' })`), D22. No magic link, no invite, email confirmation off in v1. Sessions persist in the PWA.
+- The sign-up trigger always creates a `fan` profile (`display_name` from `full_name`/`name`, else the email prefix). Never read a role from `raw_user_meta_data` / `user_metadata`.
 - In functions, verify the bearer JWT with `supabaseAdmin.auth.getUser(jwt)`, then read `profiles.role`.
 - MFA is future work (D5).
-- First admin: one manual `update profiles set role='admin'` in the SQL editor.
+- Admins only via `supabase/manual/promote-admin.sql` in the SQL editor (D21). `admin_set_role` never grants admin. Never commit a real email.
 
 ## Migrations and tests
-- One SQL file per change in `supabase/migrations/NNNN_name.sql`. Never edit an applied migration.
-- Demo seed (D9) goes in `supabase/seed.sql`: names end with " (Demo)" and `is_demo = true`.
+- One SQL file per change in `supabase/migrations/YYYYMMDDHHMMSS_name.sql`. Never edit an applied migration.
+- Demo seed (D9) is `supabase/manual/seed-demo-venues.sql`, run by hand: names end with " (Demo)" and `is_demo = true`. Migrations are named `YYYYMMDDHHMMSS_name.sql`.
 - Test every cell of the role matrix (doc 03) with pgTAP (`supabase test db`). Start from `docs/scripts/rls-smoke.sql` + `docs/scripts/supabase-auth-stub.sql`. Run them in the development session before pushing (no GitHub Actions CI in v1, D17).
 - Note: agents cannot commit `supabase/**` through the Agent Console (allow-list). Schema changes are applied by a human.
